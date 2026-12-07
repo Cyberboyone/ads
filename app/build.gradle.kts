@@ -85,3 +85,20 @@ dependencies {
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     systemProperty("app.assets.dir", file("src/main/assets").absolutePath)
 }
+
+val printLintErrorsForCi = tasks.register("printLintErrorsForCi") {
+    doLast {
+        val reports = fileTree(layout.buildDirectory.dir("reports").get().asFile).matching {
+            include("lint-results*.txt")
+        }
+        reports.files.forEach { report ->
+            report.readLines()
+                .filter { it.contains(": Error:") || it.startsWith("Error:") }
+                .forEach { line -> println("::error title=Android lint error::${line.trim()}") }
+        }
+    }
+}
+
+tasks.matching { it.name == "lint" }.configureEach {
+    finalizedBy(printLintErrorsForCi)
+}
