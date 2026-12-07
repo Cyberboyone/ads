@@ -83,5 +83,5 @@ dependencies {
 }
 
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
-    systemProperty("app.assets.dir", file("src/main/assets").absolutePath)
+    systemProperty("app.assets.dir", file("src/main/assets/schools").absolutePath)
 }
