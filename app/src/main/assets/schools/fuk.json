@@ -1,0 +1,105 @@
+{
+  "school_id": "fuk",
+  "name": "Federal University Kashere (FUK)",
+  "status": "partial",
+  "status_note": "No official FUK form found. Format comes from one student letter (Faculty of Education, 2026). Confirm required wording and fields with the FUK bursary before release.",
+  "format": "letter",
+  "addressee": "The Vice-Chancellor, Federal University Kashere, Gombe State",
+  "through": [
+    "The Dean, Faculty of the applicant",
+    "The Head of Department, applicant's department"
+  ],
+  "subject_line": "APPLICATION FOR THE REFUND OF NELFUND LOAN (Institution Fees)",
+  "eligibility_categories": [],
+  "fields": [
+    {
+      "id": "full_name",
+      "label": "Full name",
+      "type": "text",
+      "required": null
+    },
+    {
+      "id": "matric_number",
+      "label": "Matriculation number",
+      "type": "text",
+      "required": null
+    },
+    {
+      "id": "department",
+      "label": "Department",
+      "type": "text",
+      "required": null
+    },
+    {
+      "id": "faculty",
+      "label": "Faculty",
+      "type": "text",
+      "required": null
+    },
+    {
+      "id": "session",
+      "label": "Academic session",
+      "type": "choice",
+      "required": null,
+      "source": "academic_sessions"
+    },
+    {
+      "id": "amount_paid_by_student",
+      "label": "Amount paid before NELFUND disbursement (NGN)",
+      "type": "money",
+      "required": null
+    },
+    {
+      "id": "refund_amount",
+      "label": "Refund amount entered by student (NGN)",
+      "type": "money",
+      "required": true
+    },
+    {
+      "id": "account_name",
+      "label": "Account holder name",
+      "type": "text",
+      "required": null
+    },
+    {
+      "id": "bank_name",
+      "label": "Bank name",
+      "type": "text",
+      "required": null
+    },
+    {
+      "id": "account_number",
+      "label": "Account number",
+      "type": "digits",
+      "required": null,
+      "length": 10
+    },
+    {
+      "id": "phone_number",
+      "label": "Phone number",
+      "type": "phone",
+      "required": true
+    },
+    {
+      "id": "approved_nelfund_amount",
+      "label": "Approved NELFUND amount (unconfirmed)",
+      "type": "money",
+      "required": false
+    },
+    {
+      "id": "nelfund_serial",
+      "label": "NELFUND serial / batch ID (unconfirmed)",
+      "type": "text",
+      "required": false
+    }
+  ],
+  "attachments": {
+    "status": "unconfirmed",
+    "note": "Ask the bursary which documents are required.",
+    "items": []
+  },
+  "pdf": {
+    "title": "Application for the Refund of NELFUND Loan (Institution Fees)",
+    "unofficial_notice": "Prepared with an unofficial tool. Not an official Federal University Kashere or NELFUND document."
+  }
+}
