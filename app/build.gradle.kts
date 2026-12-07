@@ -84,6 +84,11 @@ dependencies {
 
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     systemProperty("app.assets.dir", file("src/main/assets").absolutePath)
+    afterTest { descriptor, result ->
+        if (result.resultType == org.gradle.api.tasks.testing.TestResult.ResultType.FAILURE) {
+            println("::error title=Android unit test failed::${descriptor.className}.${descriptor.name}")
+        }
+    }
 }
 
 val printLintErrorsForCi = tasks.register("printLintErrorsForCi") {
