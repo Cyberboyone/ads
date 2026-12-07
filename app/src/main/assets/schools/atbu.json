@@ -1,0 +1,81 @@
+{
+  "school_id": "atbu",
+  "name": "Abubakar Tafawa Balewa University (ATBU)",
+  "status": "partial",
+  "status_note": "Four content areas from the ATBU standardized template article. The article says to copy the official sample exactly; obtain the sample before release.",
+  "format": "table",
+  "addressee": "The Bursar",
+  "through": [
+    "The Dean, Students Affairs Division"
+  ],
+  "subject_line": "",
+  "eligibility_categories": [],
+  "fields": [
+    {
+      "id": "full_name",
+      "label": "Full name",
+      "type": "text",
+      "required": null
+    },
+    {
+      "id": "registration_number",
+      "label": "Registration number",
+      "type": "text",
+      "required": null
+    },
+    {
+      "id": "session",
+      "label": "Academic session",
+      "type": "choice",
+      "required": null,
+      "source": "academic_sessions"
+    },
+    {
+      "id": "nelfund_serial",
+      "label": "NELFUND serial / batch ID",
+      "type": "text",
+      "required": null
+    },
+    {
+      "id": "approved_nelfund_amount",
+      "label": "Approved NELFUND amount (NGN)",
+      "type": "money",
+      "required": null
+    },
+    {
+      "id": "portal_amount",
+      "label": "Amount reflected on school portal (NGN)",
+      "type": "money",
+      "required": null
+    },
+    {
+      "id": "refund_amount",
+      "label": "Refund amount entered by student (NGN)",
+      "type": "money",
+      "required": true
+    },
+    {
+      "id": "account_name",
+      "label": "Account name",
+      "type": "text",
+      "required": null
+    },
+    {
+      "id": "bank_name",
+      "label": "Bank name",
+      "type": "text",
+      "required": null
+    },
+    {
+      "id": "account_number",
+      "label": "Account number",
+      "type": "digits",
+      "required": null,
+      "length": 10
+    }
+  ],
+  "pdf": {
+    "title": "NELFUND Fee Refund Request",
+    "unofficial_notice": "Prepared with an unofficial tool. Not an official ATBU or NELFUND document."
+  }
+}
