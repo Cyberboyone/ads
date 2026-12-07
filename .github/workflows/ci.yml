@@ -1,0 +1,87 @@
+name: NELFUND Refund CI
+
+on:
+  push:
+    branches: [main, "arena/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
+      - name: Run tests, lint, and debug build
+        run: ./gradlew test lint assembleDebug --stacktrace
+      - name: Run UI, Room, and PDF instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          script: ./gradlew connectedDebugAndroidTest --stacktrace
+
+  desktop-test-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run desktop logic tests
+        run: npm test --prefix desktop
+      - name: Check JavaScript syntax
+        run: |
+          node --check desktop/app.js
+          node --check desktop/logic.js
+      - name: Verify school configs
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          configs = sorted(Path("app/src/main/assets/schools").glob("*.json"))
+          assert len(configs) == 4, f"Expected 4 configs, found {len(configs)}"
+          for path in configs:
+              config = json.loads(path.read_text())
+              assert config["school_id"]
+              assert config["fields"]
+              assert config["pdf"]["unofficial_notice"]
+              fields = config["fields"]
+              assert any(field["id"] == "session" and field["type"] == "choice" and field.get("source") == "academic_sessions" for field in fields), f"Missing session choice in {path}"
+              assert any(field["id"] == "refund_amount" and field["type"] == "money" for field in fields), f"Missing student-entered amount in {path}"
+              assert "calculation" not in config, f"Automatic calculation configured in {path}"
+              assert all("computed" not in field for field in fields), f"Computed field configured in {path}"
+          print("All four school configurations are valid.")
+          PY
+      - name: Assemble downloadable desktop bundle
+        run: |
+          mkdir -p desktop-bundle/desktop
+          mkdir -p desktop-bundle/app/src/main/assets/schools
+          cp desktop/index.html desktop/app.js desktop/logic.js desktop/logic.test.js desktop/package.json desktop/styles.css desktop/README.md desktop-bundle/desktop/
+          cp app/src/main/assets/schools/*.json desktop-bundle/app/src/main/assets/schools/
+          cp desktop/README.md desktop-bundle/README.md
+          (cd desktop-bundle && zip -qr ../desktop-companion.zip .)
+      - name: Upload desktop bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: nelfund-refund-desktop-browser-bundle
+          path: desktop-companion.zip
+          if-no-files-found: error
+          retention-days: 30
