@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +29,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -63,8 +68,10 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Calendar
 
-private val AppGreen = Color(0xFF176B55)
-private val AppCream = Color(0xFFF5F7F4)
+private val AppNavy = Color(0xFF082B69)
+private val AppRoyal = Color(0xFF0757D9)
+private val AppGreen = Color(0xFF159447)
+private val AppCream = Color(0xFFF4F7FC)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,6 +83,7 @@ fun RefundApp(application: RefundApplication) {
     val history by application.requestRepository.observeAll().collectAsState(initial = emptyList())
     var page by rememberSaveable { mutableStateOf("schools") }
     var pageBeforeHistory by rememberSaveable { mutableStateOf("schools") }
+    var darkTheme by rememberSaveable { mutableStateOf(false) }
     var selectedSchool by remember { mutableStateOf<SchoolConfig?>(null) }
     var requestId by rememberSaveable { mutableStateOf("") }
     var sectionIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -129,21 +137,58 @@ fun RefundApp(application: RefundApplication) {
         }
     }
 
-    MaterialTheme(
-        colorScheme = androidx.compose.material3.lightColorScheme(
-            primary = AppGreen,
+    val appColors = if (darkTheme) {
+        androidx.compose.material3.darkColorScheme(
+            primary = Color(0xFF8CB5FF),
+            onPrimary = AppNavy,
+            secondary = Color(0xFF73D392),
+            tertiary = Color(0xFFB8CEFF),
+            background = Color(0xFF0E1726),
+            surface = Color(0xFF17243A),
+            onSurface = Color(0xFFE8EDF5),
+            error = Color(0xFFFFB4AB),
+        )
+    } else {
+        androidx.compose.material3.lightColorScheme(
+            primary = AppRoyal,
             onPrimary = Color.White,
-            secondary = Color(0xFFB86B32),
+            secondary = AppGreen,
+            tertiary = AppNavy,
             background = AppCream,
             surface = Color.White,
             error = Color(0xFFB3261E),
+        )
+    }
+    MaterialTheme(
+        colorScheme = appColors,
+        shapes = androidx.compose.material3.Shapes(
+            small = RoundedCornerShape(9.dp),
+            medium = RoundedCornerShape(14.dp),
+            large = RoundedCornerShape(20.dp),
         ),
     ) {
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text("NELFUND Refund", fontWeight = FontWeight.SemiBold) },
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(37.dp).background(AppNavy, RoundedCornerShape(11.dp)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("FUK", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold)
+                            }
+                            Spacer(Modifier.size(10.dp))
+                            Column {
+                                Text("FUK NELFUND", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                                Text("REFUND WORKSPACE", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    },
                     actions = {
+                        TextButton(onClick = { darkTheme = !darkTheme }) {
+                            Text(if (darkTheme) "Light" else "Dark")
+                        }
                         if (page != "history") {
                             TextButton(onClick = { pageBeforeHistory = page; page = "history" }) { Text("My requests") }
                         } else {
@@ -152,7 +197,25 @@ fun RefundApp(application: RefundApplication) {
                     },
                 )
             },
-            containerColor = AppCream,
+            bottomBar = {
+                if (page == "schools" || page == "history") {
+                    NavigationBar(containerColor = Color.White, tonalElevation = 5.dp) {
+                        NavigationBarItem(
+                            selected = page == "schools",
+                            onClick = { page = "schools" },
+                            icon = { Text("⌂", style = MaterialTheme.typography.titleMedium) },
+                            label = { Text("Home") },
+                        )
+                        NavigationBarItem(
+                            selected = page == "history",
+                            onClick = { pageBeforeHistory = "schools"; page = "history" },
+                            icon = { Text("▤", style = MaterialTheme.typography.titleMedium) },
+                            label = { Text("My requests") },
+                        )
+                    }
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.background,
         ) { insets ->
             when {
                 schoolResult.isFailure -> ErrorScreen(Modifier.padding(insets))
@@ -332,20 +395,36 @@ private fun SchoolPickerScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            Spacer(Modifier.height(12.dp))
-            Text("Prepare a request.\nKeep it on your terms.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            Text("Choose your university to start an offline draft. You submit any PDF yourself through your school's channel.", style = MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.height(10.dp))
+            Card(colors = CardDefaults.cardColors(containerColor = AppNavy)) {
+                Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                    Text("FUK · NELFUND REFUND", style = MaterialTheme.typography.labelLarge, color = Color(0xFFB9D2FF), fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(9.dp))
+                    Text("Fast, Secure and Reliable", style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(7.dp))
+                    Text("Prepare a clear refund request draft and keep control of your information. No request is submitted from this app.", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE1EAFE))
+                    Spacer(Modifier.height(14.dp))
+                    val fukSchool = schools.firstOrNull { it.schoolId == "fuk" }
+                    if (fukSchool != null) {
+                        Button(
+                            onClick = { onChoose(fukSchool) },
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = AppNavy),
+                        ) { Text("Start FUK request", fontWeight = FontWeight.Bold) }
+                    }
+                }
+            }
             if (message.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
                 Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
             Spacer(Modifier.height(14.dp))
             PrivacyNotice()
-            Spacer(Modifier.height(12.dp))
-            Text("SUPPORTED SCHOOLS", style = MaterialTheme.typography.labelLarge, color = AppGreen, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(18.dp))
+            Text("AVAILABLE TEMPLATES", style = MaterialTheme.typography.labelLarge, color = AppRoyal, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            Text("FUK template information is partial; confirm requirements with the Bursary.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
         }
-        items(schools, key = SchoolConfig::schoolId) { school ->
+        items(schools.sortedBy { if (it.schoolId == "fuk") 0 else 1 }, key = SchoolConfig::schoolId) { school ->
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.fillMaxWidth().padding(18.dp)) {
                     Text(school.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)

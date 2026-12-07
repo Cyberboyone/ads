@@ -2,6 +2,7 @@ import { sectionFor, sectionsFor, validateField } from "./logic.js";
 
 const app = document.querySelector("#app");
 const homeButton = document.querySelector("#home-button");
+const themeToggle = document.querySelector("#theme-toggle");
 const configFiles = ["ui.json", "atbu.json", "fuk.json", "other.json"];
 const sectionTitles = {
   student: "Student details",
@@ -11,7 +12,7 @@ const sectionTitles = {
 };
 const state = {
   schools: [],
-  page: "schools",
+  page: "dashboard",
   school: null,
   values: {},
   attachments: [],
@@ -54,10 +55,66 @@ async function loadSchools() {
 }
 
 function render() {
-  homeButton.hidden = state.page === "schools";
-  if (state.page === "schools") renderSchoolPicker();
+  homeButton.hidden = state.page === "dashboard" || state.page === "schools" || state.page === "requests";
+  const pageLabels = { dashboard: "Overview", schools: "New application", form: "New application", preview: "Request preview", requests: "My drafts" };
+  document.querySelector("#page-label").textContent = pageLabels[state.page] ?? "Workspace";
+  document.querySelectorAll("[data-nav]").forEach((item) => {
+    item.classList.toggle("active", item.dataset.nav === state.page || (item.dataset.nav === "schools" && ["form", "preview"].includes(state.page)));
+  });
+  if (state.page === "dashboard") renderDashboard();
+  else if (state.page === "schools") renderSchoolPicker();
+  else if (state.page === "requests") renderRequests();
   else if (state.page === "form") renderForm();
   else renderPreview();
+}
+
+function renderDashboard() {
+  app.innerHTML = `
+    <section class="welcome-row">
+      <div><span class="eyebrow">STUDENT WORKSPACE</span><h1>Welcome to your refund workspace</h1><p>Prepare a clear request draft for Federal University Kashere. Review every detail before you print or share it.</p></div>
+      <span class="date-chip"><span class="live-dot"></span> Local draft mode</span>
+    </section>
+    <section class="dashboard-hero">
+      <div class="hero-art" aria-hidden="true"><span class="art-ring ring-one"></span><span class="art-ring ring-two"></span><span class="art-spark">✦</span></div>
+      <div class="hero-content"><span class="hero-kicker">FUK · NELFUND REFUND</span><h2>Make your next step<br/>a little simpler.</h2><p>Build a well-structured refund request, keep it on your device, and export a PDF when it’s ready.</p>
+        <button class="hero-button" type="button" data-action="new">Start a new request <span>→</span></button>
+      </div>
+      <div class="hero-foot"><span class="hero-shield">✓</span><span><strong>Your details stay on this device</strong><small>Nothing is sent to FUK or NELFUND from this companion.</small></span></div>
+    </section>
+    <section class="metric-grid" aria-label="Workspace features">
+      <article class="metric-card"><span class="metric-icon blue">▣</span><span class="metric-label">Templates</span><strong>${state.schools.length}</strong><small>Institution request guides</small></article>
+      <article class="metric-card"><span class="metric-icon green">✓</span><span class="metric-label">Privacy</span><strong>On-device</strong><small>No account or server connection</small></article>
+      <article class="metric-card"><span class="metric-icon violet">PDF</span><span class="metric-label">Export</span><strong>Print-ready</strong><small>Save or share a PDF draft</small></article>
+      <article class="metric-card"><span class="metric-icon amber">↗</span><span class="metric-label">Your next step</span><strong>Review</strong><small>Confirm instructions with FUK</small></article>
+    </section>
+    <div class="content-heading"><div><span class="eyebrow">QUICK START</span><h2>Start with your university</h2><p>FUK template details are partial and should be confirmed with the Bursary.</p></div><button class="subtle-link" type="button" data-action="all-schools">View all templates <span>→</span></button></div>
+    <section class="quick-grid">
+      <article class="quick-card featured-school"><div class="school-monogram">FUK</div><div class="quick-copy"><span class="status-tag verify">VERIFY DETAILS</span><h3>Federal University Kashere</h3><p>Prepare a local request draft using the current FUK template.</p></div><button class="icon-button" aria-label="Start FUK request" type="button" data-school="fuk">→</button></article>
+      <article class="quick-card draft-empty"><span class="empty-icon">▤</span><div><h3>Your drafts appear here</h3><p>This companion prepares drafts locally; it does not track university application status.</p><button class="subtle-link" type="button" data-action="requests">About local drafts <span>→</span></button></div></article>
+    </section>
+    <section class="privacy-strip"><span class="privacy-check">✓</span><div><strong>Unofficial tool. You stay in control.</strong><p>Requirements can change. Confirm the process with the FUK Bursary and submit through its official channel.</p></div><span class="privacy-lock">⌑</span></section>`;
+  app.querySelector("[data-action='new']")?.addEventListener("click", () => { state.page = "schools"; render(); });
+  app.querySelector("[data-action='all-schools']")?.addEventListener("click", () => { state.page = "schools"; render(); });
+  app.querySelector("[data-action='requests']")?.addEventListener("click", () => { state.page = "requests"; render(); });
+  app.querySelector("[data-school]")?.addEventListener("click", () => startSchool("fuk"));
+}
+
+function renderRequests() {
+  app.innerHTML = `<section class="empty-page"><div class="empty-illustration">▤</div><span class="eyebrow">LOCAL DRAFTS</span><h1>No saved applications here</h1><p>This companion creates a request draft in the current browser session only. It does not store a student account, submit applications, or track approvals.</p><button class="primary-button" type="button" data-action="new">Prepare a request</button><a class="back-link" href="#" data-action="overview">← Back to overview</a></section>`;
+  app.querySelector("[data-action='new']")?.addEventListener("click", () => { state.page = "schools"; render(); });
+  app.querySelector("[data-action='overview']")?.addEventListener("click", (event) => { event.preventDefault(); state.page = "dashboard"; render(); });
+}
+
+function startSchool(schoolId) {
+  state.school = state.schools.find((school) => school.school_id === schoolId);
+  if (!state.school) return;
+  state.values = {};
+  state.attachments = [];
+  state.sections = sectionsFor(state.school);
+  state.step = 0;
+  state.showErrors = false;
+  state.page = "form";
+  render();
 }
 
 function renderSchoolPicker() {
@@ -89,16 +146,7 @@ function renderSchoolPicker() {
     <p class="disclaimer">Unofficial helper only. No request is submitted, approved, or described as official by this page. Drafts are held in memory for this tab only and disappear when you reload or close it.</p>`;
 
   app.querySelectorAll("[data-school]").forEach((button) => {
-    button.addEventListener("click", () => {
-      state.school = state.schools.find((school) => school.school_id === button.dataset.school);
-      state.values = {};
-      state.attachments = [];
-      state.sections = sectionsFor(state.school);
-      state.step = 0;
-      state.showErrors = false;
-      state.page = "form";
-      render();
-    });
+    button.addEventListener("click", () => startSchool(button.dataset.school));
   });
 }
 
@@ -287,11 +335,34 @@ function renderPreview() {
 }
 
 homeButton.addEventListener("click", () => {
-  state.page = "schools";
+  state.page = "dashboard";
   state.school = null;
   state.values = {};
   state.attachments = [];
   render();
+});
+
+function applyTheme(isDark) {
+  document.body.classList.toggle("dark-theme", isDark);
+  themeToggle.textContent = isDark ? "Light mode" : "Dark mode";
+  themeToggle.setAttribute("aria-pressed", String(isDark));
+  try { localStorage.setItem("fuk-refund-theme", isDark ? "dark" : "light"); } catch { /* Theme remains usable when storage is disabled. */ }
+}
+
+try { applyTheme(localStorage.getItem("fuk-refund-theme") === "dark"); } catch { applyTheme(false); }
+themeToggle.addEventListener("click", () => applyTheme(!document.body.classList.contains("dark-theme")));
+
+document.querySelectorAll("[data-nav]").forEach((item) => {
+  item.addEventListener("click", (event) => {
+    event.preventDefault();
+    state.page = item.dataset.nav;
+    if (["dashboard", "schools", "requests"].includes(state.page)) {
+      state.school = null;
+      state.values = {};
+      state.attachments = [];
+    }
+    render();
+  });
 });
 
 loadSchools().catch(() => {
