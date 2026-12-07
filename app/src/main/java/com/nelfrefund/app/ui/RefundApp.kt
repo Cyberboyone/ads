@@ -1,6 +1,7 @@
 package com.nelfrefund.app.ui
 
 import android.content.Intent
+import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -83,7 +84,7 @@ fun RefundApp(application: RefundApplication) {
     val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             val data = result.data
-            val uris = buildList {
+            val uris = buildList<Uri> {
                 data?.clipData?.let { clip ->
                     for (index in 0 until clip.itemCount) add(clip.getItemAt(index).uri)
                 }
