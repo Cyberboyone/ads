@@ -51,6 +51,26 @@ jobs:
           disable-linux-hw-accel: false
           emulator-boot-timeout: 900
           script: ./gradlew connectedDebugAndroidTest --stacktrace
+      - name: Upload debug APK
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: nelfund-refund-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Upload Android test reports
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: nelfund-refund-android-test-reports
+          path: |
+            app/build/reports/tests/**
+            app/build/reports/lint-results-*.html
+            app/build/reports/androidTests/**
+            app/build/outputs/androidTest-results/**
+          if-no-files-found: ignore
+          retention-days: 14
 
   desktop-test-and-package:
     runs-on: ubuntu-latest
