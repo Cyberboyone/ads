@@ -39,7 +39,7 @@ class RefundPdfContentBuilder(
                 .filter { it.second.isNotBlank() }
             sender.forEach { (label, value) -> lines += PdfTextLine("$label: $value") }
             lines += PdfTextLine("Date: ${dateText()}", gapBefore = 8)
-            lines += PdfTextLine(school.addressee, gapBefore = 16)
+            lines += PdfTextLine("To: ${school.addressee}", gapBefore = 16)
             school.through.forEach { lines += PdfTextLine("Through: $it") }
             if (school.subjectLine.isNotBlank()) {
                 lines += PdfTextLine("RE: ${school.subjectLine}", emphasis = true, gapBefore = 16)

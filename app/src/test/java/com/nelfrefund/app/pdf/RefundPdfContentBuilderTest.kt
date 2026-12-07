@@ -11,7 +11,7 @@ class RefundPdfContentBuilderTest {
     private val loader = SchoolConfigLoader(
         AssetTextReader { path ->
             val root = System.getProperty("app.assets.dir") ?: error("Missing assets test path")
-            File(root, path.removePrefix("schools/")).readText()
+            File(root, path).readText()
         },
     )
 

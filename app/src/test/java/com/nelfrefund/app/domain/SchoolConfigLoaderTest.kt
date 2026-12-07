@@ -11,7 +11,7 @@ class SchoolConfigLoaderTest {
         AssetTextReader { path ->
             val assetsDirectory = System.getProperty("app.assets.dir")
                 ?: error("app.assets.dir test property was not configured")
-            File(assetsDirectory, path.removePrefix("schools/")).readText()
+            File(assetsDirectory, path).readText()
         },
     )
 
