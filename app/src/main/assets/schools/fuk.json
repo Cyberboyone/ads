@@ -17,7 +17,7 @@
     { "id": "department", "label": "Department", "type": "text", "required": null },
     { "id": "faculty", "label": "Faculty", "type": "text", "required": null },
     { "id": "session", "label": "Academic session", "type": "choice", "required": null, "source": "academic_sessions" },
-    { "id": "amount_paid_by_student", "label": "School fees paid by the student (NGN)", "type": "money", "required": null },
+    { "id": "amount_paid_by_student", "label": "Amount paid before NELFUND disbursement (NGN)", "type": "money", "required": null },
     { "id": "refund_amount", "label": "Refund amount entered by student (NGN)", "type": "money", "required": true },
     { "id": "account_name", "label": "Account holder name", "type": "text", "required": null },
     { "id": "bank_name", "label": "Bank name", "type": "text", "required": null },
