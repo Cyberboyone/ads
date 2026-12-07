@@ -29,12 +29,13 @@ class RequestFlowTest {
     }
 
     private fun waitForText(text: String) {
-        // "Continue" saves the draft to Room before it changes step, so give the
-        // coroutine a chance to finish before asserting on the next screen.
+        // "Continue" saves the draft to Room before it changes step. The form
+        // also reuses its scroll state between steps, so bring the next step's
+        // heading into view before asserting that navigation completed.
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText(text).assertIsDisplayed()
+        composeRule.onNodeWithText(text).performScrollTo().assertIsDisplayed()
     }
 
     @Test
