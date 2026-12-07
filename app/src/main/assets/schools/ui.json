@@ -1,104 +1,18 @@
 {
-  "school_id": "ui",
-  "name": "University of Ibadan",
-  "status": "partial",
-  "status_note": "Field list taken from the UI NELFUND refund notice. The official request form is a Google Form; exact fields were not available, so verify before release.",
-  "format": "table",
-  "addressee": "The Bursar",
-  "through": [
-    "The Dean, Students Affairs Division"
+  "school_id":"ui","name":"University of Ibadan","status":"partial",
+  "status_note":"Student-editable helper template. Verify the form and submission requirements with the University of Ibadan before use.",
+  "format":"table","addressee":"The Bursar","through":["The Dean, Students Affairs Division"],"subject_line":"","eligibility_categories":["Paid full school levies before loan approval","Paid part of school levies before loan approval","Approved loan amount exceeds total school levies"],
+  "fields":[
+    {"id":"full_name","label":"Full name","type":"text","required":true},
+    {"id":"registration_number","label":"Registration number","type":"text","required":true},
+    {"id":"nelfund_serial","label":"NELFUND serial / batch ID","type":"text","required":true},
+    {"id":"session","label":"Academic session","type":"choice","required":true,"source":"academic_sessions"},
+    {"id":"level","label":"Level","type":"text","required":false},
+    {"id":"amount_paid_by_student","label":"School fees paid by student (NGN)","type":"money","required":true},
+    {"id":"eligibility_category","label":"Eligibility category","type":"choice","required":true,"source":"eligibility_categories"},
+    {"id":"account_name","label":"Account name","type":"text","required":true},
+    {"id":"bank_name","label":"Bank name","type":"text","required":true},
+    {"id":"account_number","label":"Account number","type":"digits","required":true,"length":10}
   ],
-  "subject_line": "",
-  "eligibility_categories": [
-    "Paid full school levies before loan approval",
-    "Paid part of school levies before loan approval",
-    "Approved loan amount exceeds total school levies"
-  ],
-  "fields": [
-    {
-      "id": "full_name",
-      "label": "Full name",
-      "type": "text",
-      "required": true
-    },
-    {
-      "id": "registration_number",
-      "label": "Registration number",
-      "type": "text",
-      "required": true
-    },
-    {
-      "id": "nelfund_serial",
-      "label": "NELFUND serial / batch ID",
-      "type": "text",
-      "required": true
-    },
-    {
-      "id": "session",
-      "label": "Academic session",
-      "type": "choice",
-      "required": true,
-      "source": "academic_sessions"
-    },
-    {
-      "id": "level",
-      "label": "Level",
-      "type": "text",
-      "required": false
-    },
-    {
-      "id": "approved_nelfund_amount",
-      "label": "Approved NELFUND amount (NGN)",
-      "type": "money",
-      "required": true
-    },
-    {
-      "id": "portal_amount",
-      "label": "Amount shown on school portal (NGN)",
-      "type": "money",
-      "required": true
-    },
-    {
-      "id": "amount_paid_by_student",
-      "label": "Amount paid by student (NGN)",
-      "type": "money",
-      "required": true
-    },
-    {
-      "id": "refund_amount",
-      "label": "Refund amount entered by student (NGN)",
-      "type": "money",
-      "required": true
-    },
-    {
-      "id": "eligibility_category",
-      "label": "Eligibility category",
-      "type": "choice",
-      "required": true,
-      "source": "eligibility_categories"
-    },
-    {
-      "id": "account_name",
-      "label": "Account name",
-      "type": "text",
-      "required": true
-    },
-    {
-      "id": "bank_name",
-      "label": "Bank name",
-      "type": "text",
-      "required": true
-    },
-    {
-      "id": "account_number",
-      "label": "Account number",
-      "type": "digits",
-      "required": true,
-      "length": 10
-    }
-  ],
-  "pdf": {
-    "title": "Request for Refund of NELFUND-Covered School Fees",
-    "unofficial_notice": "Prepared with an unofficial tool. Not an official University of Ibadan or NELFUND document."
-  }
+  "pdf":{"title":"Request for Review of School-Fee Payment","unofficial_notice":""}
 }
