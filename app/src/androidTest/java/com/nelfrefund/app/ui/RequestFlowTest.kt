@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -27,26 +28,36 @@ class RequestFlowTest {
             .performClick()
     }
 
+    private fun waitForText(text: String) {
+        // "Continue" saves the draft to Room before it changes step, so give the
+        // coroutine a chance to finish before asserting on the next screen.
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(text).assertIsDisplayed()
+    }
+
     @Test
     fun otherUniversityUsesGenericTemplateAndInsertsSchoolNameIntoNotice() {
-        chooseSchool("Other university - general template")
+        chooseSchool("Other university — general template")
 
         composeRule.onNodeWithText("University name *").performScrollTo().performTextInput("Example State University")
         composeRule.onNodeWithText("Academic session").performScrollTo().performClick()
         val nextYear = Calendar.getInstance().get(Calendar.YEAR) + 1
         composeRule.onNodeWithText("$nextYear/${nextYear + 1}").performClick()
         composeRule.onNodeWithText("Continue").performClick()
-        composeRule.onNodeWithText("Fee details").assertIsDisplayed()
+        waitForText("Fee details")
         composeRule.onNodeWithText("Refund amount entered by student (NGN) *")
             .performScrollTo().performTextInput("12500")
         composeRule.onNodeWithText("Continue").performClick()
-        composeRule.onNodeWithText("Bank details").assertIsDisplayed()
+        waitForText("Bank details")
         composeRule.onNodeWithText("Continue").performClick()
-        composeRule.onNodeWithText("Eligibility and attachments").assertIsDisplayed()
+        waitForText("Eligibility and attachments")
         composeRule.onNodeWithText("Review request").performClick()
 
-        composeRule.onNodeWithText("REVIEW").assertIsDisplayed()
+        waitForText("REVIEW")
         composeRule.onNodeWithText("Prepared with an unofficial tool. Not an official Example State University or NELFUND document.")
+            .performScrollTo()
             .assertIsDisplayed()
     }
 
@@ -54,26 +65,26 @@ class RequestFlowTest {
     fun studentCanEnterFukRefundAmountAndReviewWithoutCalculation() {
         chooseSchool("Federal University Kashere (FUK)")
 
-        composeRule.onNodeWithText("Student details").assertIsDisplayed()
+        waitForText("Student details")
         composeRule.onNodeWithText("Phone number *").performScrollTo().performTextInput("08012345678")
         composeRule.onNodeWithText("Continue").performClick()
-
-        composeRule.onNodeWithText("Fee details").assertIsDisplayed()
+        waitForText("Fee details")
         composeRule.onNodeWithText("Amount paid before NELFUND disbursement (NGN)")
             .performScrollTo().performTextInput("12500")
         composeRule.onNodeWithText("Refund amount entered by student (NGN) *")
             .performScrollTo().performTextInput("12500")
         composeRule.onNodeWithText("Continue").performClick()
 
-        composeRule.onNodeWithText("Bank details").assertIsDisplayed()
+        waitForText("Bank details")
         composeRule.onNodeWithText("Continue").performClick()
 
-        composeRule.onNodeWithText("Eligibility and attachments").assertIsDisplayed()
+        waitForText("Eligibility and attachments")
         composeRule.onNodeWithText("Review request").performClick()
 
-        composeRule.onNodeWithText("REVIEW").assertIsDisplayed()
+        waitForText("REVIEW")
         composeRule.onNodeWithText("AMOUNTS ARE ENTERED BY YOU").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Prepared with an unofficial tool. Not an official Federal University Kashere or NELFUND document.")
+            .performScrollTo()
             .assertIsDisplayed()
     }
 }

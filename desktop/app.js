@@ -43,14 +43,32 @@ function templateText(value) {
   return String(value ?? "").replaceAll("{{school_name}}", schoolName());
 }
 
+const schoolRoots = ["./schools", "../app/src/main/assets/schools"];
+
 async function loadSchools() {
-  const results = await Promise.all(configFiles.map(async (file) => {
-    const response = await fetch(`../app/src/main/assets/schools/${file}`);
-    if (!response.ok) throw new Error("School templates could not be loaded.");
-    return response.json();
-  }));
-  state.schools = results;
-  render();
+  // The downloadable single-file bundle injects the templates directly, so it
+  // also works when opened from disk without a web server.
+  if (Array.isArray(globalThis.__NELFUND_SCHOOLS__)) {
+    state.schools = globalThis.__NELFUND_SCHOOLS__;
+    render();
+    return;
+  }
+  let lastError = new Error("School templates could not be loaded.");
+  for (const root of schoolRoots) {
+    try {
+      const results = await Promise.all(configFiles.map(async (file) => {
+        const response = await fetch(`${root}/${file}`);
+        if (!response.ok) throw new Error(`School template ${file} could not be loaded.`);
+        return response.json();
+      }));
+      state.schools = results;
+      render();
+      return;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
 }
 
 function render() {
@@ -295,5 +313,6 @@ homeButton.addEventListener("click", () => {
 });
 
 loadSchools().catch(() => {
-  app.innerHTML = `<section class="error-card"><strong>Templates could not be loaded.</strong><p>Serve this repository from a local web server and open <code>desktop/index.html</code>. No student information has been sent.</p></section>`;
+  app.innerHTML = `<section class="error-card"><strong>Templates could not be loaded.</strong><p>If you downloaded the desktop bundle, open its <code>index.html</code> directly. For the repository copy, serve the repository root with a local web server and open <code>desktop/index.html</code>. No student information has been sent.</p></section>`;
 });
+

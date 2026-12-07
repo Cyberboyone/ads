@@ -87,6 +87,7 @@ jobs:
         run: |
           node --check desktop/app.js
           node --check desktop/logic.js
+          node --check desktop/build.mjs
       - name: Verify school configs
         run: |
           python - <<'PY'
@@ -106,18 +107,12 @@ jobs:
               assert all("computed" not in field for field in fields), f"Computed field configured in {path}"
           print("All four school configurations are valid.")
           PY
-      - name: Assemble downloadable desktop bundle
-        run: |
-          mkdir -p desktop-bundle/desktop
-          mkdir -p desktop-bundle/app/src/main/assets/schools
-          cp desktop/index.html desktop/app.js desktop/logic.js desktop/logic.test.js desktop/package.json desktop/styles.css desktop/README.md desktop-bundle/desktop/
-          cp app/src/main/assets/schools/*.json desktop-bundle/app/src/main/assets/schools/
-          cp desktop/README.md desktop-bundle/README.md
-          (cd desktop-bundle && zip -qr ../desktop-companion.zip .)
+      - name: Build single-file desktop bundle
+        run: node desktop/build.mjs
       - name: Upload desktop bundle
         uses: actions/upload-artifact@v5
         with:
           name: nelfund-refund-desktop-browser-bundle
-          path: desktop-companion.zip
+          path: desktop-bundle
           if-no-files-found: error
           retention-days: 30
