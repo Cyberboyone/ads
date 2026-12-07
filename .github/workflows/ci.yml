@@ -14,9 +14,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Set up JDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -28,21 +28,37 @@ jobs:
           packages: "platform-tools platforms;android-36 build-tools;36.0.0"
       - name: Run tests, lint, and debug build
         run: ./gradlew test lint assembleDebug --stacktrace
+      - name: Enable KVM for the emulator
+        if: runner.os == 'Linux'
+        run: |
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::/dev/kvm is not available on this runner; the Android emulator cannot boot without hardware acceleration."
+            exit 1
+          fi
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
       - name: Run UI, Room, and PDF instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36
           target: google_apis
           arch: x86_64
+          # Never fall back to `-accel off`: current emulator releases refuse to
+          # start in software CPU emulation mode, which makes the boot time out.
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 900
           script: ./gradlew connectedDebugAndroidTest --stacktrace
 
   desktop-test-and-package:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: "22"
       - name: Run desktop logic tests
@@ -79,7 +95,7 @@ jobs:
           cp desktop/README.md desktop-bundle/README.md
           (cd desktop-bundle && zip -qr ../desktop-companion.zip .)
       - name: Upload desktop bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: nelfund-refund-desktop-browser-bundle
           path: desktop-companion.zip
