@@ -46,7 +46,7 @@ class RefundPdfRenderer {
             y += line.gapBefore
             if (content.isTable && line.tableLabel != null && line.tableValue != null) {
                 val labelLines = wrap(line.tableLabel, strongPaint, 160)
-                val valueLines = wrap(line.tableValue, bodyPaint, pageWidth - 2 * margin - 185)
+                val valueLines = wrap(line.tableValue, bodyPaint, (pageWidth - 2 * margin - 185).toInt())
                 val rowCount = maxOf(labelLines.size, valueLines.size)
                 for (index in 0 until rowCount) {
                     if (y + lineHeight > bottom) nextPage()
@@ -59,7 +59,7 @@ class RefundPdfRenderer {
                 y += 4f
             } else {
                 val paint = if (line.emphasis) strongPaint else bodyPaint
-                wrap(line.text, paint, pageWidth - 2 * margin).forEach { text ->
+                wrap(line.text, paint, (pageWidth - 2 * margin).toInt()).forEach { text ->
                     if (y + lineHeight > bottom) nextPage()
                     canvas.drawText(text, margin, y, paint)
                     y += lineHeight
