@@ -84,25 +84,4 @@ dependencies {
 
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     systemProperty("app.assets.dir", file("src/main/assets").absolutePath)
-    testLogging {
-        events(org.gradle.api.tasks.testing.logging.TestLogEvent.FAILED)
-        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
-    }
-    afterTest { descriptor, result ->
-        if (result.resultType == org.gradle.api.tasks.testing.TestResult.ResultType.FAILURE) {
-            val detail = result.exception?.message?.replace("\n", " ") ?: "Test failed"
-            println("::error title=Android unit test failed::${descriptor.className}.${descriptor.name}: $detail")
-        }
-    }
-}
-
-gradle.taskGraph.afterTask { task ->
-    if (task.state.failure != null && task.name.startsWith("lint")) {
-        val reportDirectory = layout.buildDirectory.dir("reports").get().asFile
-        fileTree(reportDirectory).matching { include("lint-results*.txt") }.files.forEach { report ->
-            report.readLines().filter { it.contains(": Error:") || it.startsWith("Error:") }.forEach { line ->
-                println("::error title=Android lint error::${line.replace("\n", " ")}")
-            }
-        }
-    }
 }
