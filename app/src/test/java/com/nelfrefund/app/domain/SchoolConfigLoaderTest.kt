@@ -26,6 +26,8 @@ class SchoolConfigLoaderTest {
                 school.fields.any { it.id == "session" && it.type == FieldType.choice && it.source == "academic_sessions" })
             assertTrue("Missing student-entered refund amount for ${school.schoolId}",
                 school.fields.any { it.id == "refund_amount" && it.type == FieldType.money })
+            assertEquals("Expected exactly one amount field for ${school.schoolId}",
+                1, school.fields.count { it.type == FieldType.money })
             school.fields.filter { it.required == true }.forEach { field ->
                 assertNotNull(field.type)
                 assertTrue("Invalid required field type for ${school.schoolId}/${field.id}",
@@ -40,8 +42,7 @@ class SchoolConfigLoaderTest {
         val fuk = loader.load("fuk.json")
 
         assertTrue(atbu.fields.any { it.required == null })
-        assertEquals(AttachmentStatus.unconfirmed, fuk.attachments?.status)
-        assertTrue(fuk.attachments?.items.orEmpty().isEmpty())
+        assertTrue(fuk.fields.any { it.required == null })
     }
 
     @Test

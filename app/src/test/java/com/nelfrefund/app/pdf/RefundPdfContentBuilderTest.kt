@@ -1,9 +1,10 @@
 package com.nelfrefund.app.pdf
 
-import com.nelfrefund.app.domain.SchoolConfigLoader
 import com.nelfrefund.app.domain.AssetTextReader
+import com.nelfrefund.app.domain.SchoolConfigLoader
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -15,65 +16,76 @@ class RefundPdfContentBuilderTest {
         },
     )
 
-    @Test
-    fun generatedDocumentStartsWithUnofficialNoticeAndContainsEnteredData() {
-        val school = loader.load("fuk.json")
-        val document = RefundPdfContentBuilder { "7 December 2026" }.build(
-            school = school,
-            values = mapOf(
-                "full_name" to "Test Student",
-                "matric_number" to "TEST/0001",
-                "phone_number" to "08012345678",
-                "amount_paid_by_student" to "12,500.00",
-                "refund_amount" to "12,500.00",
-                "account_name" to "Test Student",
-            ),
-            checkedAttachments = listOf("Fee receipt (test fixture)"),
-        )
+    private val fukValues = mapOf(
+        "full_name" to "Test Student",
+        "matric_number" to "TEST/0001",
+        "department" to "Test Department",
+        "faculty" to "Test Faculty",
+        "session" to "2026/2027",
+        "phone_number" to "08000000000",
+        "refund_amount" to "12,500.00",
+        "account_name" to "Test Student",
+        "bank_name" to "Test Bank",
+        "account_number" to "0000000000",
+    )
 
-        assertEquals(school.pdf.unofficialNotice, document.lines.first().text)
-        assertTrue(document.lines.any { it.text.contains("Test Student") })
-        assertTrue(document.lines.any { it.text.contains("7 December 2026") })
-        assertTrue(document.lines.any { it.text.contains("Fee receipt (test fixture)") })
-        assertTrue(document.lines.any { it.text == "Attach selected documents separately when submitting." })
-        assertTrue(document.lines.any { it.text == "Amount paid before NELFUND disbursement (NGN): 12,500.00" })
-        assertTrue(document.lines.any { it.text == "Refund amount entered by student (NGN): 12,500.00" })
-        assertTrue(document.lines.none { it.text.contains("CALCULATION") })
-        assertTrue(document.lines.any { it.text.contains("Through: The Dean, Faculty of the applicant") })
+    @Test
+    fun letterHasStudentDetailsFullBodyAndBankDetailsWithoutNotice() {
+        val school = loader.load("fuk.json")
+        val document = RefundPdfContentBuilder { "7 December 2026" }.build(school, fukValues)
+
+        assertFalse(document.isTable)
+        assertEquals(school.pdf.title, document.title)
+        assertTrue(document.lines.any { it.text == "Test Student" })
+        assertTrue(document.lines.any { it.text == "Date: 7 December 2026" })
+        assertTrue(document.lines.any { it.text == "The Dean, Faculty of Test Faculty" })
+        assertTrue(document.lines.any { it.text == "Sir/Madam," })
+        assertTrue(document.lines.any { it.text.contains("I paid the sum of NGN 12,500.00") })
+        assertTrue(document.lines.any { it.text == "Account holder name: Test Student" })
+        assertTrue(document.lines.any { it.text == "Yours sincerely," })
     }
 
     @Test
-    fun genericTemplateSubstitutesSelectedUniversityIntoUnofficialNotice() {
+    fun letterHasNoNoticeAttachmentsOrFormLabels() {
+        val school = loader.load("fuk.json")
+        val document = RefundPdfContentBuilder { "7 December 2026" }.build(school, fukValues)
+        val text = document.lines.joinToString("\n") { it.text }
+
+        assertFalse(text.contains("unofficial", ignoreCase = true))
+        assertFalse(text.contains("Attach", ignoreCase = true))
+        assertFalse(text.contains("Request details"))
+        assertFalse(text.contains("Refund amount"))
+    }
+
+    @Test
+    fun genericTemplateUsesEnteredUniversityName() {
         val school = loader.load("other.json")
         val document = RefundPdfContentBuilder { "7 December 2026" }.build(
-            school = school,
-            values = mapOf("school_name" to "Example State University", "full_name" to "Test Student"),
+            school,
+            mapOf("school_name" to "Example State University", "full_name" to "Test Student"),
         )
 
-        assertEquals(
-            "Prepared with an unofficial tool. Not an official Example State University or NELFUND document.",
-            document.lines.first().text,
-        )
-        assertTrue(document.lines.any { it.text == "University: Example State University" })
-        assertTrue(document.lines.any { it.text == "To: The appropriate university office (confirm with your school)" })
+        assertEquals("Example State University", document.lines.first().text)
+        assertTrue(document.lines.any { it.text == "The Bursar" })
+        assertFalse(document.lines.any { it.text.contains("unofficial", ignoreCase = true) })
     }
 
     @Test
-    fun tableStyleSchoolUsesLabeledFieldsAndUnofficialNotice() {
+    fun tableStyleSchoolUsesLabeledFieldsWithoutNotice() {
         val school = loader.load("ui.json")
         val document = RefundPdfContentBuilder().build(
-            school = school,
-            values = mapOf(
+            school,
+            mapOf(
                 "full_name" to "Test Student",
                 "registration_number" to "TEST/0001",
                 "refund_amount" to "17,500.00",
             ),
         )
 
-        assertEquals(school.pdf.unofficialNotice, document.lines.first().text)
+        assertTrue(document.isTable)
+        assertEquals(school.pdf.title, document.lines.first().text)
         assertTrue(document.lines.any { it.text == "Full name: Test Student" })
-        assertTrue(document.lines.any { it.text == "Registration number: TEST/0001" })
-        assertTrue(document.lines.any { it.text == "Refund amount entered by student (NGN): 17,500.00" })
-        assertTrue(document.lines.none { it.text.contains("CALCULATION") })
+        assertTrue(document.lines.any { it.text == "School fees paid by student (NGN): 17,500.00" })
+        assertFalse(document.lines.any { it.text.contains("unofficial", ignoreCase = true) })
     }
 }

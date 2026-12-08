@@ -6,7 +6,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..");
 const outDir = path.join(repoRoot, "desktop-bundle");
 
-const schoolFiles = ["ui.json", "atbu.json", "fuk.json", "other.json"];
+const schoolFiles = ["fuk.json", "ui.json", "atbu.json", "other.json"];
 
 const [html, css, logic, app] = await Promise.all([
   readFile(path.join(here, "index.html"), "utf8"),

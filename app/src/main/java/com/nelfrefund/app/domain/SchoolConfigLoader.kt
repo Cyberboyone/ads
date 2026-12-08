@@ -50,9 +50,7 @@ class SchoolConfigLoader(
                 "Eligibility categories need a matching choice field"
             }
         }
-        require(config.pdf.title.isNotBlank() && config.pdf.unofficialNotice.isNotBlank()) {
-            "PDF title and unofficial notice are required"
-        }
+        require(config.pdf.title.isNotBlank()) { "PDF title is required" }
         config.pdf.schoolNameField?.let { schoolNameField ->
             require(config.fields.any { it.id == schoolNameField && it.type == FieldType.text }) {
                 "PDF school-name substitution must reference a text field"
@@ -61,7 +59,7 @@ class SchoolConfigLoader(
     }
 
     companion object {
-        val SCHOOL_ASSETS = listOf("ui.json", "atbu.json", "fuk.json", "other.json")
+        val SCHOOL_ASSETS = listOf("fuk.json", "ui.json", "atbu.json", "other.json")
     }
 }
 

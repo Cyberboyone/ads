@@ -16,15 +16,29 @@ class RefundPdfRenderer {
         val pageHeight = 842
         val margin = 42f
         val bottom = pageHeight - margin
-        val lineHeight = 17f
+        val lineHeight = if (content.isTable) 17f else 16f
+        // Letters use a Times-compatible serif at 12 pt (Liberation Serif, metric-compatible with
+        // Times New Roman, bundled because Times New Roman is not available on Android).
+        // Tables keep the sans-serif layout.
+        val letter = !content.isTable
+        val regularFace = if (letter) {
+            Typeface.createFromAsset(context.assets, "fonts/LiberationSerif-Regular.ttf")
+        } else {
+            Typeface.create("sans-serif", Typeface.NORMAL)
+        }
+        val boldFace = if (letter) {
+            Typeface.createFromAsset(context.assets, "fonts/LiberationSerif-Bold.ttf")
+        } else {
+            Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
         val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF202A27.toInt()
-            textSize = 11f
-            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            color = 0xFF000000.toInt()
+            textSize = if (letter) 12f else 11f
+            typeface = regularFace
         }
         val strongPaint = Paint(bodyPaint).apply {
             textSize = 12f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            typeface = boldFace
         }
         val separatorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFFD7DFDB.toInt()

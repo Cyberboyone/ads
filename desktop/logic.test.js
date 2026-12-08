@@ -16,16 +16,26 @@ test("school config drives form sections and validation", () => {
     fields: [
       { id: "full_name", type: "text", required: true },
       { id: "session", type: "choice", source: "academic_sessions", required: true },
-      { id: "amount_paid_by_student", type: "money", required: true },
       { id: "refund_amount", type: "money", required: true },
       { id: "account_number", type: "digits", required: true, length: 10 },
       { id: "eligibility_category", type: "choice", source: "eligibility_categories", required: true },
     ],
-    attachments: { status: "unconfirmed" },
   };
   assert.deepEqual(sectionsFor(school), ["student", "fees", "bank", "extras"]);
   assert.equal(validateField({ type: "digits", required: true, length: 10 }, "0000000000"), null);
   assert.equal(validateField({ type: "phone", required: true }, "+2348012345678"), null);
   assert.ok(validateField({ type: "money", required: true }, "-1"));
   assert.equal(validateField({ type: "text", required: null }, ""), null);
+});
+
+test("a school with no eligibility fields has no eligibility step", () => {
+  const school = {
+    fields: [
+      { id: "full_name", type: "text", required: true },
+      { id: "session", type: "choice", source: "academic_sessions", required: true },
+      { id: "refund_amount", type: "money", required: true },
+      { id: "account_number", type: "digits", required: true, length: 10 },
+    ],
+  };
+  assert.deepEqual(sectionsFor(school), ["student", "fees", "bank"]);
 });
