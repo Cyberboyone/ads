@@ -45,13 +45,13 @@
     },
     {
       "id": "amount_paid_by_student",
-      "label": "School fees paid by student (NGN)",
+      "label": "Amount paid before NELFUND disbursement (NGN)",
       "type": "money",
       "required": null
     },
     {
       "id": "refund_amount",
-      "label": "Refund amount requested (NGN)",
+      "label": "Refund amount entered by student (NGN)",
       "type": "money",
       "required": true
     },
