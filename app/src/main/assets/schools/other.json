@@ -54,7 +54,7 @@
     },
     {
       "id": "refund_amount",
-      "label": "Refund amount requested (NGN)",
+      "label": "Refund amount entered by student (NGN)",
       "type": "money",
       "required": true
     },
@@ -86,7 +86,7 @@
   ],
   "pdf": {
     "title": "Request for Review of School-Fee Payment",
-    "unofficial_notice": "Prepared with an unofficial tool. Not an official school or NELFUND document.",
+    "unofficial_notice": "Prepared with an unofficial tool. Not an official {{school_name}} or NELFUND document.",
     "school_name_field": "school_name"
   }
 }

@@ -54,7 +54,7 @@
     },
     {
       "id": "refund_amount",
-      "label": "Refund amount requested (NGN)",
+      "label": "Refund amount entered by student (NGN)",
       "type": "money",
       "required": true
     },
