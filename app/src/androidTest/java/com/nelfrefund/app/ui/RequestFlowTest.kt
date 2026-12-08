@@ -51,9 +51,9 @@ class RequestFlowTest {
         composeRule.onNodeWithText("Refund amount entered by student (NGN) *")
             .performScrollTo().performTextInput("12500")
         composeRule.onNodeWithText("Continue").performClick()
+        // The Other template has no attachments or eligibility step, so the
+        // Bank step is the last one and its button reads "Review request".
         waitForText("Bank details")
-        composeRule.onNodeWithText("Continue").performClick()
-        waitForText("Eligibility and attachments")
         composeRule.onNodeWithText("Review request").performClick()
 
         waitForText("REVIEW")
