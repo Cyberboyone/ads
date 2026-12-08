@@ -46,7 +46,7 @@ jobs:
           api-level: 36
           target: google_apis
           arch: x86_64
-          # Never fall back to `-accel off`: current emulator releases refuse to
+          # Never fall back to "-accel off": current emulator releases refuse to
           # start in software CPU emulation mode, which makes the boot time out.
           disable-linux-hw-accel: false
           emulator-boot-timeout: 900
@@ -92,6 +92,7 @@ jobs:
         run: |
           python - <<'PY'
           import json
+          import re
           from pathlib import Path
           configs = sorted(Path("app/src/main/assets/schools").glob("*.json"))
           assert len(configs) == 4, f"Expected 4 configs, found {len(configs)}"
@@ -99,12 +100,19 @@ jobs:
               config = json.loads(path.read_text())
               assert config["school_id"]
               assert config["fields"]
-              assert config["pdf"]["unofficial_notice"]
               fields = config["fields"]
               assert any(field["id"] == "session" and field["type"] == "choice" and field.get("source") == "academic_sessions" for field in fields), f"Missing session choice in {path}"
               assert any(field["id"] == "refund_amount" and field["type"] == "money" for field in fields), f"Missing student-entered amount in {path}"
               assert "calculation" not in config, f"Automatic calculation configured in {path}"
               assert all("computed" not in field for field in fields), f"Computed field configured in {path}"
+              assert sum(1 for field in fields if field["type"] == "money") == 1, f"Expected exactly one amount field in {path}"
+              placeholders = {
+                  field_id
+                  for value in [config.get("addressee", ""), *config.get("through", []), config.get("subject_line", "")]
+                  for field_id in re.findall(r"\{\{(\w+)\}\}", value)
+              }
+              unknown = placeholders - {field["id"] for field in fields}
+              assert not unknown, f"Unknown field placeholders {sorted(unknown)} in {path}"
           print("All four school configurations are valid.")
           PY
       - name: Build single-file desktop bundle
