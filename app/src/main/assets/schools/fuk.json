@@ -84,5 +84,10 @@
   "pdf": {
     "title": "Request for Review of School-Fee Payment",
     "unofficial_notice": "Prepared with an unofficial tool. Not an official Federal University Kashere or NELFUND document."
+  },
+  "attachments": {
+    "status": "unconfirmed",
+    "note": "Ask the FUK bursary which documents are required. The sample letter says 'a copy of the required Documents' is attached but does not name them.",
+    "items": []
   }
 }
