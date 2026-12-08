@@ -1,9 +1,11 @@
 package com.nelfrefund.app.ui
 
 import android.content.Intent
-import android.provider.OpenableColumns
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,11 +18,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -35,7 +38,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,12 +46,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nelfrefund.app.RefundApplication
 import com.nelfrefund.app.data.RefundRequestEntity
 import com.nelfrefund.app.domain.ConfigStatus
@@ -58,12 +64,16 @@ import com.nelfrefund.app.domain.FieldValidator
 import com.nelfrefund.app.domain.SchoolConfig
 import com.nelfrefund.app.domain.SchoolField
 import com.nelfrefund.app.pdf.RefundPdfSharing
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Calendar
 
 private val AppGreen = Color(0xFF176B55)
+private val AppDeepGreen = Color(0xFF0E4D3D)
 private val AppCream = Color(0xFFF5F7F4)
+private val AppMint = Color(0xFFBFE3D2)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,52 +89,87 @@ fun RefundApp(application: RefundApplication) {
     var requestId by rememberSaveable { mutableStateOf("") }
     var sectionIndex by rememberSaveable { mutableIntStateOf(0) }
     val fieldValues = remember { mutableStateMapOf<String, String>() }
-    val selectedAttachments = remember { mutableStateListOf<String>() }
-    val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) {
-            val data = result.data
-            val uris = buildList {
-                data?.clipData?.let { clip ->
-                    for (index in 0 until clip.itemCount) add(clip.getItemAt(index).uri)
-                }
-                data?.data?.let { uri -> if (none { it == uri }) add(uri) }
-            }
-            uris.forEach { uri ->
-                val displayName = runCatching {
-                    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                        ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-                }.getOrNull() ?: uri.lastPathSegment ?: "Selected attachment"
-                if (displayName !in selectedAttachments) selectedAttachments.add(displayName)
-            }
-        }
-    }
+    var pendingPdf by remember { mutableStateOf<File?>(null) }
     var showErrors by rememberSaveable { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf("") }
 
+    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        val file = pendingPdf
+        pendingPdf = null
+        if (uri != null && file != null) {
+            message = if (RefundPdfSharing(context).saveCopy(file, uri)) {
+                "Saved to your phone. It has not been submitted."
+            } else {
+                "The PDF could not be saved to that location."
+            }
+        }
+    }
+
     suspend fun persistRequest(): String? {
         val school = selectedSchool ?: return null
-        val values = fieldValues.toMap() + if (selectedAttachments.isNotEmpty()) {
-            mapOf(ATTACHMENTS_KEY to selectedAttachments.joinToString("\n"))
-        } else {
-            emptyMap()
-        }
-        return application.requestRepository.save(school.schoolId, values, requestId.takeIf { it.isNotBlank() })
+        return application.requestRepository.save(school.schoolId, fieldValues.toMap(), requestId.takeIf { it.isNotBlank() })
             .also { requestId = it }
     }
 
-    fun exportRequest(school: SchoolConfig, id: String, values: Map<String, String>) {
+    fun sharePdf(file: File) {
         try {
-            val content = application.pdfContentBuilder.build(
-                school = school,
-                values = values,
-                checkedAttachments = values[ATTACHMENTS_KEY].orEmpty().lines().filter(String::isNotBlank),
-            )
-            val file = application.pdfRenderer.render(context, id, content)
             val shareIntent = RefundPdfSharing(context).sendIntent(file)
             context.startActivity(Intent.createChooser(shareIntent, "Share request PDF"))
             message = "PDF prepared. Share it through your school's channel; it has not been submitted."
         } catch (_: Exception) {
-            message = "The PDF could not be prepared. Your saved request is still on this device."
+            message = "The PDF could not be shared. Your saved request is still on this device."
+        }
+    }
+
+    /** Builds the PDF off the main thread; rendering measures and wraps every letter line. */
+    fun exportRequest(school: SchoolConfig, id: String, values: Map<String, String>) {
+        scope.launch {
+            val file = withContext(Dispatchers.Default) {
+                runCatching {
+                    val content = application.pdfContentBuilder.build(school = school, values = values)
+                    application.pdfRenderer.render(context, id, content)
+                }.getOrNull()
+            }
+            if (file == null) {
+                message = "The PDF could not be prepared. Your saved request is still on this device."
+            } else {
+                sharePdf(file)
+            }
+        }
+    }
+
+    fun savePdfToPhone(school: SchoolConfig, id: String, values: Map<String, String>) {
+        scope.launch {
+            val file = withContext(Dispatchers.Default) {
+                runCatching {
+                    val content = application.pdfContentBuilder.build(school = school, values = values)
+                    application.pdfRenderer.render(context, id, content)
+                }.getOrNull()
+            }
+            if (file == null) {
+                message = "The PDF could not be prepared. Your saved request is still on this device."
+            } else {
+                pendingPdf = file
+                saveLauncher.launch("${school.schoolId}-refund-request.pdf")
+            }
+        }
+    }
+
+    fun openSavedRequest(request: RefundRequestEntity, nextPage: String) {
+        scope.launch {
+            val school = schools.firstOrNull { it.schoolId == request.schoolId }
+            if (school == null) {
+                message = "This saved request has no matching school configuration."
+            } else {
+                val values = application.requestRepository.fields(request)
+                selectedSchool = school
+                requestId = request.id
+                fieldValues.clear()
+                fieldValues.putAll(values)
+                sectionIndex = 0
+                showErrors = false
+                page = nextPage
+            }
         }
     }
 
@@ -151,6 +196,7 @@ fun RefundApp(application: RefundApplication) {
                     },
                 )
             },
+            bottomBar = { if (page == "schools") PoweredByFooter() },
             containerColor = AppCream,
         ) { insets ->
             when {
@@ -159,40 +205,23 @@ fun RefundApp(application: RefundApplication) {
                     requests = history,
                     schools = schools,
                     message = message,
-                    onEdit = { request ->
-                        scope.launch {
-                            val school = schools.firstOrNull { it.schoolId == request.schoolId }
-                            if (school == null) {
-                                message = "This saved request has no matching school configuration."
-                            } else {
-                                val values = application.requestRepository.fields(request)
-                                selectedSchool = school
-                                requestId = request.id
-                                fieldValues.clear()
-                                fieldValues.putAll(values.filterKeys { it != ATTACHMENTS_KEY })
-                                selectedAttachments.clear()
-                                selectedAttachments.addAll(values[ATTACHMENTS_KEY].orEmpty().lines().filter(String::isNotBlank))
-                                sectionIndex = 0
-                                showErrors = false
-                                page = "form"
-                            }
-                        }
-                    },
+                    onEdit = { request -> openSavedRequest(request, "form") },
                     onExport = { request ->
                         val school = schools.firstOrNull { it.schoolId == request.schoolId }
                         if (school == null) {
                             message = "This saved request has no matching school configuration."
                         } else {
-                            val values = application.requestRepository.fields(request)
-                            selectedSchool = school
-                            requestId = request.id
-                            fieldValues.clear()
-                            fieldValues.putAll(values.filterKeys { it != ATTACHMENTS_KEY })
-                            selectedAttachments.clear()
-                            selectedAttachments.addAll(values[ATTACHMENTS_KEY].orEmpty().lines().filter(String::isNotBlank))
-                            sectionIndex = 0
-                            showErrors = false
-                            page = "preview"
+                            exportRequest(school, request.id, application.requestRepository.fields(request))
+                        }
+                    },
+                    onSave = { request ->
+                        scope.launch {
+                            val school = schools.firstOrNull { it.schoolId == request.schoolId }
+                            if (school == null) {
+                                message = "This saved request has no matching school configuration."
+                            } else {
+                                savePdfToPhone(school, request.id, application.requestRepository.fields(request))
+                            }
                         }
                     },
                     onDelete = { request ->
@@ -217,24 +246,10 @@ fun RefundApp(application: RefundApplication) {
                         step = sectionIndex + 1,
                         totalSteps = sections.size,
                         values = fieldValues,
-                        selectedAttachments = selectedAttachments,
                         showErrors = showErrors,
                         message = message,
                         modifier = Modifier.padding(insets),
-                        onValueChange = { id, value ->
-                            fieldValues[id] = value
-                        },
-                        onPickAttachments = {
-                            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                                addCategory(Intent.CATEGORY_OPENABLE)
-                                type = "*/*"
-                                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                            }
-                            attachmentPicker.launch(intent)
-                        },
-                        onRemoveAttachment = {
-                            selectedAttachments.remove(it)
-                        },
+                        onValueChange = { id, value -> fieldValues[id] = value },
                         onBack = {
                             if (sectionIndex == 0) {
                                 if (requestId.isBlank()) {
@@ -274,9 +289,7 @@ fun RefundApp(application: RefundApplication) {
                 }
                 page == "preview" && selectedSchool != null -> {
                     val school = selectedSchool!!
-                    val values = fieldValues.toMap() + if (selectedAttachments.isNotEmpty()) {
-                        mapOf(ATTACHMENTS_KEY to selectedAttachments.joinToString("\n"))
-                    } else emptyMap()
+                    val values = fieldValues.toMap()
                     PreviewScreen(
                         school = school,
                         values = values,
@@ -286,7 +299,17 @@ fun RefundApp(application: RefundApplication) {
                             page = "form"
                             showErrors = false
                         },
-                        onExport = {
+                        onSave = {
+                            scope.launch {
+                                val id = runCatching { persistRequest() }.getOrNull()
+                                if (id == null) {
+                                    message = "Could not save this request on the device."
+                                } else {
+                                    savePdfToPhone(school, id, values)
+                                }
+                            }
+                        },
+                        onShare = {
                             scope.launch {
                                 val id = runCatching { persistRequest() }.getOrNull()
                                 if (id == null) {
@@ -304,7 +327,6 @@ fun RefundApp(application: RefundApplication) {
                     onChoose = { school ->
                         selectedSchool = school
                         fieldValues.clear()
-                        selectedAttachments.clear()
                         requestId = ""
                         sectionIndex = 0
                         showErrors = false
@@ -332,47 +354,137 @@ private fun SchoolPickerScreen(
     ) {
         item {
             Spacer(Modifier.height(12.dp))
-            Text("Prepare a request.\nKeep it on your terms.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            Text("Choose your university to start an offline draft. You submit any PDF yourself through your school's channel.", style = MaterialTheme.typography.bodyLarge)
+            HomeHeader()
             if (message.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
                 Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
-            Spacer(Modifier.height(14.dp))
-            PrivacyNotice()
-            Spacer(Modifier.height(12.dp))
-            Text("SUPPORTED SCHOOLS", style = MaterialTheme.typography.labelLarge, color = AppGreen, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "SUPPORTED SCHOOLS",
+                style = MaterialTheme.typography.labelLarge,
+                color = AppGreen,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp,
+            )
         }
         items(schools, key = SchoolConfig::schoolId) { school ->
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(Modifier.fillMaxWidth().padding(18.dp)) {
-                    Text(school.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(6.dp))
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                shape = RoundedCornerShape(18.dp),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                    Text(school.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(4.dp))
                     Text(
-                        if (school.status == ConfigStatus.partial) "Partial details — verify with your school before use."
-                        else "General template only — school-specific requirements are not confirmed.",
+                        if (school.status == ConfigStatus.partial) "Partial details. Verify with your school before use."
+                        else "General template only. School-specific requirements are not confirmed.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.secondary,
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
                     Text(school.statusNote, style = MaterialTheme.typography.bodySmall)
-                    Spacer(Modifier.height(12.dp))
-                    Button(onClick = { onChoose(school) }, modifier = Modifier.fillMaxWidth()) { Text("Start a request") }
+                    Spacer(Modifier.height(14.dp))
+                    Button(onClick = { onChoose(school) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                        Text("Start a request")
+                    }
                 }
             }
         }
-        item { Text("No information is sent from this app.", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(bottom = 20.dp)) }
+        item {
+            PrivacyNotice()
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "No information is sent from this app.",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.padding(bottom = 12.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeHeader() {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(Brush.linearGradient(listOf(AppGreen, AppDeepGreen)), RoundedCornerShape(24.dp))
+            .padding(22.dp),
+    ) {
+        Column {
+            Text(
+                "Made by Group B software Engineers",
+                fontFamily = FontFamily.Serif,
+                fontStyle = FontStyle.Italic,
+                fontSize = 15.sp,
+                letterSpacing = 0.6.sp,
+                color = AppMint,
+            )
+            Spacer(Modifier.height(18.dp))
+            Text(
+                "Prepare a request.",
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.Bold,
+                fontSize = 30.sp,
+                lineHeight = 34.sp,
+                color = Color.White,
+            )
+            Text(
+                "Keep it on your terms.",
+                fontFamily = FontFamily.Serif,
+                fontStyle = FontStyle.Italic,
+                fontSize = 24.sp,
+                lineHeight = 30.sp,
+                color = Color(0xFFE9F5EF),
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(
+                "Choose your university to start an offline draft. You submit the PDF yourself through your school's channel.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color(0xFFD4EBDF),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PoweredByFooter() {
+    val context = LocalContext.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(Color.White)
+            .padding(vertical = 14.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Powered by ", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+        Text(
+            "Albaniy",
+            style = MaterialTheme.typography.labelLarge,
+            color = AppGreen,
+            fontWeight = FontWeight.Bold,
+            textDecoration = TextDecoration.Underline,
+            modifier = Modifier.clickable {
+                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:08145455720")))
+            },
+        )
     }
 }
 
 @Composable
 private fun PrivacyNotice() {
-    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFE3EFE9))) {
-        Column(Modifier.padding(16.dp)) {
-            Text("PRIVATE BY DESIGN", style = MaterialTheme.typography.labelLarge, color = AppGreen, fontWeight = FontWeight.Bold)
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFE3EFE9)),
+        shape = RoundedCornerShape(18.dp),
+    ) {
+        Column(Modifier.padding(18.dp)) {
+            Text("PRIVATE BY DESIGN", style = MaterialTheme.typography.labelLarge, color = AppGreen, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
             Spacer(Modifier.height(5.dp))
-            Text("Your details stay on this device. This is an unofficial helper; it does not contact NELFUND or your university.", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "Your details stay on this device. This is an unofficial helper; it does not contact NELFUND or your university.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }
@@ -384,13 +496,10 @@ private fun FormScreen(
     step: Int,
     totalSteps: Int,
     values: Map<String, String>,
-    selectedAttachments: List<String>,
     showErrors: Boolean,
     message: String,
     modifier: Modifier,
     onValueChange: (String, String) -> Unit,
-    onPickAttachments: () -> Unit,
-    onRemoveAttachment: (String) -> Unit,
     onBack: () -> Unit,
     onContinue: () -> Unit,
 ) {
@@ -424,21 +533,6 @@ private fun FormScreen(
                     onValueChange = { onValueChange(field.id, it) },
                 )
                 Spacer(Modifier.height(14.dp))
-            }
-            if (section == FormSection.Extras && school.attachments != null) {
-                Text(school.attachments.note, style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.height(8.dp))
-                Text("Select any file type. Only file names are listed in this draft; file contents are not embedded or sent.", style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick = onPickAttachments, modifier = Modifier.fillMaxWidth()) {
-                    Text("Choose attachments")
-                }
-                selectedAttachments.forEach { item ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = true, onCheckedChange = { if (!it) onRemoveAttachment(item) })
-                        Text(item, Modifier.weight(1f))
-                        TextButton(onClick = { onRemoveAttachment(item) }) { Text("Remove") }
-                    }
-                }
             }
             if (fields.any { it.required == null }) {
                 Spacer(Modifier.height(8.dp))
@@ -511,7 +605,8 @@ private fun PreviewScreen(
     message: String,
     modifier: Modifier,
     onBack: () -> Unit,
-    onExport: () -> Unit,
+    onSave: () -> Unit,
+    onShare: () -> Unit,
 ) {
     val displaySchoolName = school.pdf.schoolNameField?.let(values::get)?.takeIf(String::isNotBlank) ?: school.name
     Column(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
@@ -523,9 +618,9 @@ private fun PreviewScreen(
             Spacer(Modifier.height(14.dp))
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF1DE))) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("NOT OFFICIAL OR SUBMITTED", fontWeight = FontWeight.Bold, color = Color(0xFF805019))
+                    Text("NOT SUBMITTED", fontWeight = FontWeight.Bold, color = Color(0xFF805019))
                     Spacer(Modifier.height(4.dp))
-                    Text(resolveSchoolTemplate(school.pdf.unofficialNotice, displaySchoolName))
+                    Text("This draft has not been sent to your school. Save or share the PDF, then submit it through the school's channel.")
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -533,7 +628,7 @@ private fun PreviewScreen(
                 Column(Modifier.padding(16.dp)) {
                     Text("AMOUNTS ARE ENTERED BY YOU", fontWeight = FontWeight.Bold, color = AppGreen)
                     Spacer(Modifier.height(5.dp))
-                    Text("This app does not calculate or adjust refund amounts. Check the amounts and school requirements before using this draft.")
+                    Text("This app does not calculate or adjust refund amounts. Check the amount and school requirements before using this draft.")
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -545,21 +640,18 @@ private fun PreviewScreen(
                     Spacer(Modifier.height(10.dp))
                 }
             }
-            val attachmentNames = values[ATTACHMENTS_KEY].orEmpty().lines().filter(String::isNotBlank)
-            if (attachmentNames.isNotEmpty()) {
-                Text("Attachments listed", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
-                attachmentNames.forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
-                Spacer(Modifier.height(10.dp))
-            }
             if (message.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
                 Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
             Spacer(Modifier.height(18.dp))
         }
-        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f)) { Text("Edit") }
-            Button(onClick = onExport, modifier = Modifier.weight(1f)) { Text("Create PDF") }
+            Button(onClick = onSave, modifier = Modifier.weight(1f)) { Text("Save to phone") }
+        }
+        OutlinedButton(onClick = onShare, modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp)) {
+            Text("Share PDF")
         }
     }
 }
@@ -571,6 +663,7 @@ private fun HistoryScreen(
     message: String,
     onEdit: (RefundRequestEntity) -> Unit,
     onExport: (RefundRequestEntity) -> Unit,
+    onSave: (RefundRequestEntity) -> Unit,
     onDelete: (RefundRequestEntity) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -602,9 +695,12 @@ private fun HistoryScreen(
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         Text(schoolName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text("Draft saved locally", style = MaterialTheme.typography.bodySmall)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             TextButton(onClick = { onEdit(request) }) { Text("Edit") }
-                            TextButton(onClick = { onExport(request) }) { Text("Create / share PDF") }
+                            TextButton(onClick = { onSave(request) }) { Text("Save to phone") }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(onClick = { onExport(request) }) { Text("Share PDF") }
                             TextButton(onClick = { onDelete(request) }) { Text("Delete") }
                         }
                     }
@@ -627,14 +723,14 @@ private enum class FormSection(val title: String) {
     Student("Student details"),
     Fees("Fee details"),
     Bank("Bank details"),
-    Extras("Eligibility and attachments"),
+    Extras("Eligibility"),
 }
 
 private fun SchoolConfig.sections(): List<FormSection> = buildList {
     add(FormSection.Student)
     if (fields.any { it.section() == FormSection.Fees }) add(FormSection.Fees)
     if (fields.any { it.section() == FormSection.Bank }) add(FormSection.Bank)
-    if (fields.any { it.section() == FormSection.Extras } || attachments != null) add(FormSection.Extras)
+    if (fields.any { it.section() == FormSection.Extras }) add(FormSection.Extras)
 }
 
 private fun SchoolField.section(): FormSection = when {
@@ -652,5 +748,4 @@ private fun academicSessions(): List<String> {
     return (currentYear + 1 downTo currentYear - 10).map { "$it/${it + 1}" }
 }
 
-private const val ATTACHMENTS_KEY = "_selected_attachments"
 private val BANK_FIELD_IDS = setOf("account_name", "bank_name", "account_number")

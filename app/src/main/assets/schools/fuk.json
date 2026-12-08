@@ -6,8 +6,8 @@
   "format": "letter",
   "addressee": "The Vice-Chancellor, Federal University Kashere, Gombe State",
   "through": [
-    "The Dean, Faculty of the applicant",
-    "The Head of Department, applicant's department"
+    "The Dean, Faculty of {{faculty}}",
+    "The Head of Department, {{department}}"
   ],
   "subject_line": "REQUEST FOR REVIEW OF SCHOOL-FEE PAYMENT",
   "eligibility_categories": [],
@@ -44,14 +44,8 @@
       "source": "academic_sessions"
     },
     {
-      "id": "amount_paid_by_student",
-      "label": "Amount paid before NELFUND disbursement (NGN)",
-      "type": "money",
-      "required": null
-    },
-    {
       "id": "refund_amount",
-      "label": "Refund amount entered by student (NGN)",
+      "label": "School fees paid by student (NGN)",
       "type": "money",
       "required": true
     },
@@ -82,12 +76,6 @@
     }
   ],
   "pdf": {
-    "title": "Request for Review of School-Fee Payment",
-    "unofficial_notice": "Prepared with an unofficial tool. Not an official Federal University Kashere or NELFUND document."
-  },
-  "attachments": {
-    "status": "unconfirmed",
-    "note": "Ask the FUK bursary which documents are required. The sample letter says 'a copy of the required Documents' is attached but does not name them.",
-    "items": []
+    "title": "Request for Review of School-Fee Payment"
   }
 }

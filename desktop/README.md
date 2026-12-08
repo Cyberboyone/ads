@@ -1,6 +1,6 @@
 # Desktop companion (browser)
 
-This is the simple desktop version of NELFUND Refund. It is a dependency-free browser app that reads the same school JSON configurations as the Android app, guides the student through the form, lets them choose an academic session and enter the refund amount, and prepares a print-ready request that can be saved as a PDF from the browser's print dialog. The app does not calculate or adjust amounts. Attachment selection accepts any file type; only filenames are listed in the draft and files must be attached separately when submitting.
+This is the simple desktop version of NELFUND Refund. It is a dependency-free browser app that reads the same school JSON configurations as the Android app, guides the student through the form, lets them choose an academic session and enter the refund amount, and prepares a print-ready request that can be saved as a PDF from the browser's print dialog. The app does not calculate or adjust amounts. Letter-style templates open a formal serif letter preview (12 pt) with the student's details, bank details, and signature block; table-style templates keep the labelled-field layout. The app does not collect attachments; attach any documents your school asks for separately when submitting.
 
 No form values are sent anywhere or written to browser storage. Draft details exist only in page memory and are lost when the tab is closed or reloaded. The generated PDF is created by the browser's local print-to-PDF feature. This version needs no internet connection once it is opened.
 

@@ -39,7 +39,7 @@ class RequestFlowTest {
     }
 
     @Test
-    fun otherUniversityUsesGenericTemplateAndInsertsSchoolNameIntoNotice() {
+    fun otherUniversityFlowReachesReviewWithoutNotice() {
         chooseSchool("Other university — general template")
 
         composeRule.onNodeWithText("University name *").performScrollTo().performTextInput("Example State University")
@@ -47,45 +47,38 @@ class RequestFlowTest {
         val nextYear = Calendar.getInstance().get(Calendar.YEAR) + 1
         composeRule.onNodeWithText("$nextYear/${nextYear + 1}").performClick()
         composeRule.onNodeWithText("Continue").performClick()
+
         waitForText("Fee details")
-        composeRule.onNodeWithText("Refund amount entered by student (NGN) *")
+        composeRule.onNodeWithText("School fees paid by student (NGN) *")
             .performScrollTo().performTextInput("12500")
         composeRule.onNodeWithText("Continue").performClick()
-        // The Other template has no attachments or eligibility step, so the
-        // Bank step is the last one and its button reads "Review request".
+
+        // The Other template has no eligibility step, so Bank details is the last step.
         waitForText("Bank details")
         composeRule.onNodeWithText("Review request").performClick()
 
         waitForText("REVIEW")
-        composeRule.onNodeWithText("Prepared with an unofficial tool. Not an official Example State University or NELFUND document.")
-            .performScrollTo()
-            .assertIsDisplayed()
+        composeRule.onNodeWithText("NOT SUBMITTED").performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun studentCanEnterFukRefundAmountAndReviewWithoutCalculation() {
+    fun fukFlowHasOneAmountFieldAndReviewsWithoutAttachments() {
         chooseSchool("Federal University Kashere (FUK)")
 
         waitForText("Student details")
         composeRule.onNodeWithText("Phone number *").performScrollTo().performTextInput("08012345678")
         composeRule.onNodeWithText("Continue").performClick()
+
         waitForText("Fee details")
-        composeRule.onNodeWithText("Amount paid before NELFUND disbursement (NGN)")
-            .performScrollTo().performTextInput("12500")
-        composeRule.onNodeWithText("Refund amount entered by student (NGN) *")
+        composeRule.onNodeWithText("School fees paid by student (NGN) *")
             .performScrollTo().performTextInput("12500")
         composeRule.onNodeWithText("Continue").performClick()
 
         waitForText("Bank details")
-        composeRule.onNodeWithText("Continue").performClick()
-
-        waitForText("Eligibility and attachments")
         composeRule.onNodeWithText("Review request").performClick()
 
         waitForText("REVIEW")
         composeRule.onNodeWithText("AMOUNTS ARE ENTERED BY YOU").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Prepared with an unofficial tool. Not an official Federal University Kashere or NELFUND document.")
-            .performScrollTo()
-            .assertIsDisplayed()
+        composeRule.onNodeWithText("NOT SUBMITTED").performScrollTo().assertIsDisplayed()
     }
 }

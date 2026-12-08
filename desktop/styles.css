@@ -87,21 +87,12 @@ h1,h2,h3 { font-family:Manrope, 'DM Sans',sans-serif; letter-spacing:-.035em; }
 .field .error { color:var(--red); font-size:11px; margin:6px 0 0; }
 .form-actions { display:flex; justify-content:space-between; gap:12px; border-top:1px solid #edf0ee; padding-top:18px; margin-top:24px; }
 .actions-right { display:flex; gap:10px; margin-left:auto; }
-.attachment-box { border:1px dashed #cbd8d0; border-radius:12px; padding:16px; margin-top:20px; }
-.attachment-box h3 { font-size:14px; margin:0 0 4px; }
-.attachment-box p { font-size:11px; line-height:1.5; color:var(--muted); margin:0 0 12px; }
-.attachment-entry { display:flex; gap:8px; }
-.attachment-entry input { flex:1; min-width:0; border:1px solid #d8e0db; border-radius:9px; padding:0 11px; min-height:40px; }
-.attachment-list { list-style:none; padding:0; margin:12px 0 0; }
-.attachment-list li { display:flex; align-items:center; justify-content:space-between; gap:10px; border-top:1px solid #edf0ee; padding:9px 0; font-size:12px; }
-.attachment-list button { border:0; color:var(--red); background:transparent; font-size:11px; font-weight:700; }
 
 .review-heading { margin-bottom:17px; }
 .review-heading h1 { font-size:30px; margin:5px 0; }
 .review-heading p { color:var(--muted); font-size:13px; margin:0; }
 .review-grid { display:grid; grid-template-columns:minmax(0,1fr) 310px; gap:20px; align-items:start; }
 .paper-preview { background:white; border:1px solid #dce3df; border-radius:5px; box-shadow:0 14px 35px #243e3114; min-height:600px; padding:42px 48px; color:#242c28; }
-.legal-notice { border:1px solid #e6d5ae; background:#fff8e9; color:#6c5122; padding:11px 13px; font-size:10px; line-height:1.5; font-weight:700; margin-bottom:23px; }
 .paper-preview h2 { font-size:18px; text-align:center; margin:0 0 12px; line-height:1.35; }
 .paper-preview h3 { font-size:12px; margin:21px 0 7px; }
 .paper-preview p,.paper-preview li { font:12px/1.65 'DM Sans',sans-serif; }
@@ -148,6 +139,26 @@ h1,h2,h3 { font-family:Manrope, 'DM Sans',sans-serif; letter-spacing:-.035em; }
   body * { visibility:hidden!important; }
   #print-document,#print-document * { visibility:visible!important; }
   #print-document { position:absolute; left:0; top:0; width:100%; min-height:auto; border:0; box-shadow:none; padding:0; margin:0; }
-  .legal-notice { print-color-adjust:exact; -webkit-print-color-adjust:exact; }
   .paper-preview table { break-inside:avoid; }
+}
+
+/* Letters use a Times-style serif at 12 pt, matching the Android PDF renderer. */
+.paper-preview.letter {
+  font-family: "Times New Roman", "Liberation Serif", Times, serif;
+  font-size: 12pt;
+  line-height: 1.35;
+  color: #000;
+}
+.paper-preview.letter p,
+.paper-preview.letter li {
+  font: 12pt/1.35 "Times New Roman", "Liberation Serif", Times, serif;
+  margin: 0 0 6pt;
+}
+.paper-preview.letter .strong { font-weight: bold; }
+.paper-preview.letter .gap { margin-top: 12pt; }
+.paper-preview.letter h2 {
+  font-family: "Times New Roman", "Liberation Serif", Times, serif;
+  font-size: 12pt;
+  font-weight: bold;
+  margin: 0 0 12pt;
 }

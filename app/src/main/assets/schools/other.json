@@ -4,7 +4,7 @@
   "status": "needs_template",
   "status_note": "General student-editable starting point only. Confirm your university's addressee and submission requirements. No refund amount is calculated or assumed.",
   "format": "letter",
-  "addressee": "The appropriate university office (confirm with your school)",
+  "addressee": "The Bursar",
   "through": [],
   "subject_line": "REQUEST FOR REVIEW OF SCHOOL-FEE PAYMENT",
   "eligibility_categories": [],
@@ -47,14 +47,8 @@
       "required": null
     },
     {
-      "id": "amount_paid_by_student",
-      "label": "School fees paid by student (NGN)",
-      "type": "money",
-      "required": null
-    },
-    {
       "id": "refund_amount",
-      "label": "Refund amount entered by student (NGN)",
+      "label": "School fees paid by student (NGN)",
       "type": "money",
       "required": true
     },
@@ -86,7 +80,6 @@
   ],
   "pdf": {
     "title": "Request for Review of School-Fee Payment",
-    "unofficial_notice": "Prepared with an unofficial tool. Not an official {{school_name}} or NELFUND document.",
     "school_name_field": "school_name"
   }
 }

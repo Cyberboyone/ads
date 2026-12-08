@@ -47,14 +47,8 @@
       "required": false
     },
     {
-      "id": "amount_paid_by_student",
-      "label": "School fees paid by student (NGN)",
-      "type": "money",
-      "required": true
-    },
-    {
       "id": "refund_amount",
-      "label": "Refund amount entered by student (NGN)",
+      "label": "School fees paid by student (NGN)",
       "type": "money",
       "required": true
     },
@@ -86,7 +80,6 @@
     }
   ],
   "pdf": {
-    "title": "Request for Review of School-Fee Payment",
-    "unofficial_notice": "Prepared with an unofficial tool. Not an official University of Ibadan or NELFUND document."
+    "title": "Request for Review of School-Fee Payment"
   }
 }

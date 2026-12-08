@@ -15,7 +15,6 @@ data class SchoolConfig(
     @SerialName("subject_line") val subjectLine: String = "",
     @SerialName("eligibility_categories") val eligibilityCategories: List<String> = emptyList(),
     val fields: List<SchoolField>,
-    val attachments: AttachmentConfig? = null,
     val pdf: PdfConfig,
 )
 
@@ -37,18 +36,7 @@ data class SchoolField(
 enum class FieldType { text, money, digits, phone, choice }
 
 @Serializable
-enum class AttachmentStatus { unconfirmed, confirmed }
-
-@Serializable
-data class AttachmentConfig(
-    val status: AttachmentStatus,
-    val note: String,
-    val items: List<String> = emptyList(),
-)
-
-@Serializable
 data class PdfConfig(
     val title: String,
-    @SerialName("unofficial_notice") val unofficialNotice: String,
     @SerialName("school_name_field") val schoolNameField: String? = null,
 )

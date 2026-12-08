@@ -13,6 +13,7 @@ data class PdfTextLine(
     val tableLabel: String? = null,
     val tableValue: String? = null,
 )
+
 data class RefundPdfDocument(val title: String, val lines: List<PdfTextLine>, val isTable: Boolean)
 
 class RefundPdfContentBuilder(
@@ -20,89 +21,124 @@ class RefundPdfContentBuilder(
         DateFormat.getDateInstance(DateFormat.LONG, Locale.getDefault()).format(Date())
     },
 ) {
-    fun build(
-        school: SchoolConfig,
-        values: Map<String, String>,
-        checkedAttachments: List<String> = emptyList(),
-    ): RefundPdfDocument {
-        val schoolName = school.pdf.schoolNameField?.let { values[it] }?.takeIf(String::isNotBlank) ?: school.name
+    fun build(school: SchoolConfig, values: Map<String, String>): RefundPdfDocument {
+        val lines = if (school.format == "letter") letterLines(school, values) else tableLines(school, values)
+        return RefundPdfDocument(school.pdf.title, lines, isTable = school.format != "letter")
+    }
+
+    private fun letterLines(school: SchoolConfig, values: Map<String, String>): List<PdfTextLine> {
+        fun value(id: String): String = values[id].orEmpty().trim()
+
         val lines = mutableListOf<PdfTextLine>()
-        lines += PdfTextLine(school.pdf.unofficialNotice, emphasis = true, gapBefore = 0)
-        lines += PdfTextLine(school.pdf.title, emphasis = true, gapBefore = 24)
+        school.pdf.schoolNameField?.let(::value)?.takeIf(String::isNotBlank)?.let {
+            lines += PdfTextLine(it, emphasis = true)
+        }
+
+        // Sender block: the student's own details, one per line.
+        val hasMatric = school.fields.any { it.id == "matric_number" }
+        val identifierId = if (hasMatric) "matric_number" else "registration_number"
+        val identifierLabel = if (hasMatric) "Matriculation number" else "Registration number"
+        val name = value("full_name")
+        val identifier = value(identifierId)
+        val department = value("department")
+        val faculty = value("faculty")
+        val phone = value("phone_number")
+        listOf(
+            name,
+            if (identifier.isNotBlank()) "$identifierLabel: $identifier" else "",
+            if (department.isNotBlank()) "Department of $department" else "",
+            if (faculty.isNotBlank()) "Faculty of $faculty" else "",
+            if (phone.isNotBlank()) "Phone: $phone" else "",
+        ).filter(String::isNotBlank).forEachIndexed { index, text ->
+            lines += PdfTextLine(text, emphasis = index == 0, gapBefore = if (index == 0) 4 else 0)
+        }
+
+        lines += PdfTextLine("Date: ${dateText()}", gapBefore = 14)
+        if (school.addressee.isNotBlank()) lines += PdfTextLine(school.addressee, gapBefore = 12)
+        school.through.map { fill(it, values) }.filter(String::isNotBlank).forEach { lines += PdfTextLine(it) }
+
+        if (school.subjectLine.isNotBlank()) {
+            lines += PdfTextLine(school.subjectLine, emphasis = true, gapBefore = 14)
+        }
+        lines += PdfTextLine("Sir/Madam,", gapBefore = 12)
+
+        val who = buildString {
+            append("I, ").append(name.ifBlank { "the undersigned" })
+            if (identifier.isNotBlank()) append(", with ${identifierLabel.lowercase()} $identifier")
+            if (department.isNotBlank()) append(", a student of the Department of $department")
+            if (faculty.isNotBlank()) append(", Faculty of $faculty")
+        }
+        val session = value("session")
+        val sessionText = if (session.isNotBlank()) "the $session academic session" else "the relevant academic session"
+        val amount = value("refund_amount").ifBlank { "________" }
+
+        lines += PdfTextLine(
+            "$who, respectfully write to request a review of the school fees I paid for $sessionText " +
+                "before the NELFUND loan was disbursed to the bursary.",
+            gapBefore = 10,
+        )
+        lines += PdfTextLine(
+            "I paid the sum of NGN $amount as school fees for this session. Because the payment was made " +
+                "before the loan funds reached the bursary, I respectfully ask that the amount be reviewed and " +
+                "refunded to me.",
+            gapBefore = 8,
+        )
+        lines += PdfTextLine(
+            "Kindly credit the refund to the bank account below, which is in my name. I confirm that the " +
+                "information in this letter is correct and true. I will provide my fee receipt, NELFUND loan " +
+                "notification, and any other document the bursary requires for verification.",
+            gapBefore = 8,
+        )
+
+        val bankFields = listOf("account_name", "bank_name", "account_number")
+        val bankLines = bankFields.mapNotNull { id ->
+            val field = school.fields.firstOrNull { it.id == id } ?: return@mapNotNull null
+            val text = value(id)
+            if (text.isBlank()) null else "${field.label}: $text"
+        }
+        bankLines.forEachIndexed { index, text ->
+            lines += PdfTextLine(text, gapBefore = if (index == 0) 10 else 0)
+        }
+
+        lines += PdfTextLine("Thank you for your time and consideration. I look forward to your positive response.", gapBefore = 10)
+        lines += PdfTextLine("Yours sincerely,", gapBefore = 16)
+        lines += PdfTextLine("______________________________", gapBefore = 28)
+        if (name.isNotBlank()) lines += PdfTextLine(name)
+        return lines
+    }
+
+    private fun tableLines(school: SchoolConfig, values: Map<String, String>): List<PdfTextLine> {
+        val lines = mutableListOf<PdfTextLine>()
+        lines += PdfTextLine(school.pdf.title, emphasis = true)
         school.pdf.schoolNameField?.let { fieldId ->
             values[fieldId]?.takeIf(String::isNotBlank)?.let { lines += PdfTextLine("University: $it") }
         }
-
-        if (school.format == "letter") {
-            val sender = listOf("full_name", "matric_number", "registration_number", "department", "faculty", "phone_number")
-                .mapNotNull { id -> school.fields.firstOrNull { it.id == id }?.let { it.label to values[id].orEmpty() } }
-                .filter { it.second.isNotBlank() }
-            sender.forEach { (label, value) -> lines += PdfTextLine("$label: $value") }
-            lines += PdfTextLine("Date: ${dateText()}", gapBefore = 8)
-            lines += PdfTextLine("To: ${school.addressee}", gapBefore = 16)
-            school.through.forEach { lines += PdfTextLine("Through: $it") }
-            if (school.subjectLine.isNotBlank()) {
-                lines += PdfTextLine("RE: ${school.subjectLine}", emphasis = true, gapBefore = 16)
-            }
-            lines += PdfTextLine(
-                "I respectfully request consideration of a refund relating to NELFUND-covered " +
-                    "institutional fees. The information below is provided for review.",
-                gapBefore = 12,
-            )
-            val senderFieldIds = setOf("full_name", "matric_number", "registration_number", "department", "faculty", "phone_number")
-            val bankFieldIds = setOf("account_name", "bank_name", "account_number")
-            val requestDetails = school.fields.filter { it.id !in senderFieldIds && it.id !in bankFieldIds && it.id != school.pdf.schoolNameField }
-                .filter { values[it.id].orEmpty().isNotBlank() }
-            if (requestDetails.isNotEmpty()) {
-                lines += PdfTextLine("Request details", emphasis = true, gapBefore = 12)
-                requestDetails.forEach { field -> addFieldLine(lines, field.label, values[field.id].orEmpty(), tableRow = false) }
-            }
-            school.fields.filter { it.id in bankFieldIds }
-                .forEach { field -> addFieldLine(lines, field.label, values[field.id].orEmpty(), tableRow = false) }
-            lines += PdfTextLine("Attachments (filenames only)", emphasis = true, gapBefore = 12)
-            lines += PdfTextLine("Attach selected documents separately when submitting.")
-            if (checkedAttachments.isEmpty()) {
-                lines += PdfTextLine("None listed")
-            } else {
-                checkedAttachments.forEach { lines += PdfTextLine("• $it") }
-            }
-            lines += PdfTextLine("Signature: ______________________________", gapBefore = 24)
-            lines += PdfTextLine("Name: ${values["full_name"].orEmpty()}")
-        } else {
-            lines += PdfTextLine("To: ${school.addressee}", gapBefore = 12)
-            school.through.forEach { lines += PdfTextLine("Through: $it") }
-            school.fields.forEach { field ->
-                val value = values[field.id].orEmpty()
-                if (value.isNotBlank()) addFieldLine(lines, field.label, value, tableRow = true)
-            }
-            if (school.attachments != null) {
-                lines += PdfTextLine("Attachments (filenames only)", emphasis = true, gapBefore = 12)
-                lines += PdfTextLine("Attach selected documents separately when submitting.")
-                if (checkedAttachments.isEmpty()) lines += PdfTextLine("None listed")
-                else checkedAttachments.forEach { lines += PdfTextLine("• $it") }
-            }
-            if (school.subjectLine.isNotBlank()) {
-                lines += PdfTextLine("Subject: ${school.subjectLine}", emphasis = true, gapBefore = 12)
+        lines += PdfTextLine("To: ${school.addressee}", gapBefore = 12)
+        school.through.map { fill(it, values) }.filter(String::isNotBlank).forEach { lines += PdfTextLine("Through: $it") }
+        school.fields.forEach { field ->
+            val value = values[field.id].orEmpty()
+            if (value.isNotBlank()) {
+                lines += PdfTextLine(
+                    text = "${field.label}: $value",
+                    tableLabel = field.label,
+                    tableValue = value,
+                )
             }
         }
-        fun substitute(value: String) = value.replace("{{school_name}}", schoolName)
-        val resolvedLines = lines.map { line ->
-            line.copy(
-                text = substitute(line.text),
-                tableLabel = line.tableLabel?.let(::substitute),
-                tableValue = line.tableValue?.let(::substitute),
-            )
+        if (school.subjectLine.isNotBlank()) {
+            lines += PdfTextLine("Subject: ${school.subjectLine}", emphasis = true, gapBefore = 12)
         }
-        return RefundPdfDocument(substitute(school.pdf.title), resolvedLines, isTable = school.format != "letter")
+        return lines
     }
 
-    private fun addFieldLine(lines: MutableList<PdfTextLine>, label: String, value: String, tableRow: Boolean) {
-        if (value.isNotBlank()) {
-            lines += PdfTextLine(
-                text = "$label: $value",
-                tableLabel = label.takeIf { tableRow },
-                tableValue = value.takeIf { tableRow },
-            )
-        }
+    /** Replaces {{field_id}} placeholders with entered values. A line with any empty placeholder is dropped. */
+    private fun fill(template: String, values: Map<String, String>): String {
+        val anyMissing = PLACEHOLDER.findAll(template).any { values[it.groupValues[1]].isNullOrBlank() }
+        if (anyMissing) return ""
+        return PLACEHOLDER.replace(template) { match -> values.getValue(match.groupValues[1]).trim() }
+    }
+
+    private companion object {
+        val PLACEHOLDER = Regex("\\{\\{(\\w+)\\}\\}")
     }
 }

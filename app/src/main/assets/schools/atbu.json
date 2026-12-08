@@ -37,20 +37,8 @@
       "required": null
     },
     {
-      "id": "approved_nelfund_amount",
-      "label": "Approved NELFUND amount (NGN)",
-      "type": "money",
-      "required": null
-    },
-    {
-      "id": "portal_amount",
-      "label": "Amount reflected on school portal (NGN)",
-      "type": "money",
-      "required": null
-    },
-    {
       "id": "refund_amount",
-      "label": "Refund amount entered by student (NGN)",
+      "label": "School fees paid by student (NGN)",
       "type": "money",
       "required": true
     },
@@ -75,7 +63,6 @@
     }
   ],
   "pdf": {
-    "title": "NELFUND Fee Refund Request",
-    "unofficial_notice": "Prepared with an unofficial tool. Not an official ATBU or NELFUND document."
+    "title": "NELFUND Fee Refund Request"
   }
 }

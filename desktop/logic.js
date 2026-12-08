@@ -14,7 +14,7 @@ export function sectionsFor(school) {
   for (const key of ["fees", "bank"]) {
     if (school.fields.some((field) => sectionFor(field) === key)) sections.push(key);
   }
-  if (school.fields.some((field) => sectionFor(field) === "extras") || school.attachments) {
+  if (school.fields.some((field) => sectionFor(field) === "extras")) {
     sections.push("extras");
   }
   return sections;

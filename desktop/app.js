@@ -7,14 +7,13 @@ const sectionTitles = {
   student: "Student details",
   fees: "Fee details",
   bank: "Bank details",
-  extras: "Eligibility and attachments",
+  extras: "Eligibility",
 };
 const state = {
   schools: [],
   page: "schools",
   school: null,
   values: {},
-  attachments: [],
   sections: [],
   step: 0,
   showErrors: false,
@@ -110,7 +109,6 @@ function renderSchoolPicker() {
     button.addEventListener("click", () => {
       state.school = state.schools.find((school) => school.school_id === button.dataset.school);
       state.values = {};
-      state.attachments = [];
       state.sections = sectionsFor(state.school);
       state.step = 0;
       state.showErrors = false;
@@ -167,13 +165,6 @@ function renderForm() {
         <p class="form-intro">Add the details you have. Items with an unconfirmed requirement are not silently made mandatory.</p>
         ${state.step === 0 ? `<div class="config-warning">${escapeHtml(school.status_note)}</div>` : ""}
         <div class="field-grid">${fields.map(fieldControl).join("")}</div>
-        ${section === "extras" && school.attachments ? `
-          <div class="attachment-box">
-            <h3>Attachments</h3>
-            <p>${escapeHtml(school.attachments.note)} Any file type may be selected. File contents stay in this tab and are not embedded in the PDF; attach them separately when you submit.</p>
-            <div class="attachment-entry"><input id="attachment-files" type="file" multiple /></div>
-            ${state.attachments.length ? `<ul class="attachment-list">${state.attachments.map((file, index) => `<li><span>${escapeHtml(file.name)}</span><button type="button" data-remove-attachment="${index}">Remove</button></li>`).join("")}</ul>` : ""}
-          </div>` : ""}
         <p class="error" role="alert" data-form-error ${currentError ? "" : "hidden"}>Please correct the highlighted fields before continuing.</p>
         <div class="form-actions">
           <button class="secondary-button" type="button" data-action="back">${state.step === 0 ? "Cancel" : "Back"}</button>
@@ -209,22 +200,6 @@ function bindFormEvents(fields) {
     input.addEventListener("input", update);
     input.addEventListener("change", update);
   });
-  const attachmentInput = app.querySelector("#attachment-files");
-  attachmentInput?.addEventListener("change", () => {
-    for (const file of attachmentInput.files ?? []) {
-      const duplicate = state.attachments.some((existing) =>
-        existing.name === file.name && existing.size === file.size && existing.lastModified === file.lastModified,
-      );
-      if (!duplicate) state.attachments.push(file);
-    }
-    renderForm();
-  });
-  app.querySelectorAll("[data-remove-attachment]").forEach((button) => {
-    button.addEventListener("click", () => {
-      state.attachments.splice(Number(button.dataset.removeAttachment), 1);
-      renderForm();
-    });
-  });
   app.querySelector("[data-action='back']")?.addEventListener("click", () => {
     if (state.step === 0) {
       state.page = "schools";
@@ -249,36 +224,55 @@ function bindFormEvents(fields) {
 
 function printContent() {
   const school = state.school;
-  const notice = templateText(school.pdf.unofficial_notice);
   const title = templateText(school.pdf.title);
+  const val = (id) => (state.values[id] ?? "").trim();
+  const fill = (text) => {
+    const missing = [...text.matchAll(/\{\{(\w+)\}\}/g)].some((match) => !val(match[1]));
+    return missing ? "" : text.replace(/\{\{(\w+)\}\}/g, (_, id) => val(id));
+  };
   const details = school.fields.map((field) => ({ field, value: state.values[field.id] ?? "" })).filter(({ value }) => value.trim());
-  const selectedNameField = school.pdf.school_name_field;
+  const schoolNameValue = school.pdf.school_name_field ? val(school.pdf.school_name_field) : "";
   let body;
   if (school.format === "letter") {
-    const senderIds = new Set(["full_name", "matric_number", "registration_number", "department", "faculty", "phone_number"]);
-    const bankIds = new Set(["account_name", "bank_name", "account_number"]);
-    const sender = details.filter(({ field }) => senderIds.has(field.id));
-    const requestDetails = details.filter(({ field }) => !senderIds.has(field.id) && !bankIds.has(field.id) && field.id !== selectedNameField);
-    const bank = details.filter(({ field }) => bankIds.has(field.id));
+    const hasMatric = school.fields.some((field) => field.id === "matric_number");
+    const identifierId = hasMatric ? "matric_number" : "registration_number";
+    const identifierLabel = hasMatric ? "Matriculation number" : "Registration number";
+    const name = val("full_name");
+    const identifier = val(identifierId);
+    const department = val("department");
+    const faculty = val("faculty");
+    const session = val("session");
+    const phone = val("phone_number");
+    const amount = val("refund_amount") || "________";
+    const sessionText = session ? `the ${session} academic session` : "the relevant academic session";
+    const who = `I, ${name || "the undersigned"}${identifier ? `, with ${identifierLabel.toLowerCase()} ${identifier}` : ""}${department ? `, a student of the Department of ${department}` : ""}${faculty ? `, Faculty of ${faculty}` : ""}`;
+    const senderLines = [name, identifier ? `${identifierLabel}: ${identifier}` : "", department ? `Department of ${department}` : "", faculty ? `Faculty of ${faculty}` : "", phone ? `Phone: ${phone}` : ""].filter(Boolean);
+    const bankLines = ["account_name", "bank_name", "account_number"]
+      .map((id) => ({ id, field: school.fields.find((item) => item.id === id) }))
+      .filter(({ id, field }) => field && val(id))
+      .map(({ id, field }) => `${field.label}: ${val(id)}`);
     body = `
-      ${selectedNameField && state.values[selectedNameField] ? `<p><strong>University:</strong> ${escapeHtml(schoolName())}</p>` : ""}
-      <div class="letter-block">${sender.map(({ field, value }) => `<p><strong>${escapeHtml(field.label)}:</strong> ${escapeHtml(value)}</p>`).join("")}</div>
-      <p><strong>Date:</strong> ${escapeHtml(new Date().toLocaleDateString())}</p>
-      <div class="letter-block"><p>${escapeHtml(templateText(school.addressee))}</p>${(school.through ?? []).map((line) => `<p>Through: ${escapeHtml(templateText(line))}</p>`).join("")}</div>
-      ${school.subject_line ? `<h3>RE: ${escapeHtml(templateText(school.subject_line))}</h3>` : ""}
-      <p>I respectfully request consideration of a refund relating to NELFUND-covered institutional fees. The information below is provided for review.</p>
-      ${requestDetails.length ? `<h3>Request details</h3>${requestDetails.map(({ field, value }) => `<p><strong>${escapeHtml(field.label)}:</strong> ${escapeHtml(value)}</p>`).join("")}` : ""}
-      ${bank.length ? `<h3>Bank details</h3>${bank.map(({ field, value }) => `<p><strong>${escapeHtml(field.label)}:</strong> ${escapeHtml(value)}</p>`).join("")}` : ""}
-      <h3>Attachments (filenames only)</h3><p>Attach selected documents separately when submitting.</p>${state.attachments.length ? `<ul>${state.attachments.map((file) => `<li>${escapeHtml(file.name)}</li>`).join("")}</ul>` : "<p>None listed</p>"}
-      <p class="signature-line">Signature: ______________________________</p><p>Name: ${escapeHtml(state.values.full_name ?? "")}</p>`;
+      ${schoolNameValue ? `<p class="strong">${escapeHtml(schoolNameValue)}</p>` : ""}
+      ${senderLines.map((line, index) => `<p class="${index === 0 ? "strong" : ""}">${escapeHtml(line)}</p>`).join("")}
+      <p class="gap">Date: ${escapeHtml(new Date().toLocaleDateString())}</p>
+      ${school.addressee ? `<p class="gap">${escapeHtml(templateText(school.addressee))}</p>` : ""}
+      ${(school.through ?? []).map((line) => fill(line)).filter(Boolean).map((line) => `<p>${escapeHtml(line)}</p>`).join("")}
+      ${school.subject_line ? `<p class="strong gap">${escapeHtml(templateText(school.subject_line))}</p>` : ""}
+      <p class="gap">Sir/Madam,</p>
+      <p class="gap">${escapeHtml(who)}, respectfully write to request a review of the school fees I paid for ${escapeHtml(sessionText)} before the NELFUND loan was disbursed to the bursary.</p>
+      <p>I paid the sum of NGN ${escapeHtml(amount)} as school fees for this session. Because the payment was made before the loan funds reached the bursary, I respectfully ask that the amount be reviewed and refunded to me.</p>
+      <p>Kindly credit the refund to the bank account below, which is in my name. I confirm that the information in this letter is correct and true. I will provide my fee receipt, NELFUND loan notification, and any other document the bursary requires for verification.</p>
+      ${bankLines.map((line, index) => `<p class="${index === 0 ? "gap" : ""}">${escapeHtml(line)}</p>`).join("")}
+      <p>Thank you for your time and consideration. I look forward to your positive response.</p>
+      <p class="gap">Yours sincerely,</p>
+      <p class="signature-line">______________________________</p>
+      ${name ? `<p>${escapeHtml(name)}</p>` : ""}`;
   } else {
-    body = `<p>To: ${escapeHtml(templateText(school.addressee))}</p>${(school.through ?? []).map((line) => `<p>Through: ${escapeHtml(templateText(line))}</p>`).join("")}
+    body = `<p>To: ${escapeHtml(templateText(school.addressee))}</p>${(school.through ?? []).map((line) => fill(line)).filter(Boolean).map((line) => `<p>Through: ${escapeHtml(line)}</p>`).join("")}
       <table><tbody>${details.map(({ field, value }) => `<tr><td>${escapeHtml(field.label)}</td><td>${escapeHtml(value)}</td></tr>`).join("")}</tbody></table>
-      ${school.attachments ? `<h3>Attachments (filenames only)</h3><p>Attach selected documents separately when submitting.</p>${state.attachments.length ? `<ul>${state.attachments.map((file) => `<li>${escapeHtml(file.name)}</li>`).join("")}</ul>` : "<p>None listed</p>"}` : ""}
       ${school.subject_line ? `<p><strong>Subject:</strong> ${escapeHtml(templateText(school.subject_line))}</p>` : ""}`;
   }
   return `<article class="paper-preview ${school.format === "letter" ? "letter" : "table"}" id="print-document">
-    <div class="legal-notice">${escapeHtml(notice)}</div>
     <h2>${escapeHtml(title)}</h2>
     ${body}
   </article>`;
@@ -287,12 +281,12 @@ function printContent() {
 function renderPreview() {
   const school = state.school;
   app.innerHTML = `
-    <div class="review-heading no-print"><span class="eyebrow">Review before printing</span><h1>Your request draft</h1><p>${escapeHtml(school.pdf.schoolNameField ? schoolName() : school.name)} · All details remain in this browser tab.</p></div>
+    <div class="review-heading no-print"><span class="eyebrow">Review before printing</span><h1>Your request draft</h1><p>${escapeHtml(school.pdf.school_name_field ? schoolName() : school.name)} · All details remain in this browser tab.</p></div>
     <div class="review-grid">
       ${printContent()}
       <aside class="review-aside no-print">
         <section class="amount-policy-card"><h3>Amounts are entered by you</h3><p>This version performs no calculations or adjustments. Check each amount and your school's requirements before printing.</p></section>
-        <section class="desktop-note"><h3>Local desktop draft</h3><p>This version does not save your request after the browser tab closes. The generated PDF lists the selected attachment names; attach the files separately through your school's channel.</p></section>
+        <section class="desktop-note"><h3>Local desktop draft</h3><p>This version does not save your request after the browser tab closes. Print or save the PDF, then submit it through your school's channel.</p></section>
       </aside>
     </div>
     <div class="review-actions no-print"><button class="secondary-button" type="button" data-action="edit">Edit request</button><button class="primary-button" type="button" id="print-button">Print / Save PDF</button></div>`;
@@ -308,7 +302,6 @@ homeButton.addEventListener("click", () => {
   state.page = "schools";
   state.school = null;
   state.values = {};
-  state.attachments = [];
   render();
 });
 
